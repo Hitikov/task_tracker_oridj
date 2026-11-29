@@ -178,15 +178,17 @@ void main() {
     );
 
     llm.calls.clear();
-    llm.calls.add(const AgentToolCall(
-      name: 'create_task',
-      arguments: <String, Object?>{
-        'projectId': 'ARIJ',
-        'kind': 'task',
-        'title': 'Задача',
-        'statusId': 'invented-status',
-      },
-    ));
+    llm.calls.addAll(<AgentToolCall>[
+      const AgentToolCall(
+        name: 'create_task',
+        arguments: <String, Object?>{
+          'projectId': 'ARIJ',
+          'kind': 'task',
+          'title': 'Задача',
+          'statusId': 'invented-status',
+        },
+      ),
+    ]);
     await expectLater(
       service.createPlan(userId: userId, message: 'Ещё задача'),
       throwsA(isA<ApiException>()),
