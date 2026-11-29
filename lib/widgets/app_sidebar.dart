@@ -84,8 +84,7 @@ class AppSidebar extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   children: [
                     for (final section in HomeSection.values)
-                      if (section != HomeSection.aiAgent || aiAgentEnabled)
-                        _sectionTile(context, section),
+                      _sectionTile(context, section),
                   ],
                 ),
               ),
