@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:io' as io show HttpHeaders;
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -243,7 +241,7 @@ class _BearerInterceptor implements Interceptor {
   ) async {
     final token = await _getToken?.call();
     if (token != null && token.isNotEmpty) {
-      options.headers[io.HttpHeaders.authorizationHeader] = 'Bearer $token';
+      options.headers['authorization'] = 'Bearer $token';
     }
     handler.next(options);
   }

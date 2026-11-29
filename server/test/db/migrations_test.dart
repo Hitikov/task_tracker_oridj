@@ -13,6 +13,7 @@ void main() {
     '0005_task_types_statuses.sql',
     '0006_tasks.sql',
     '0007_task_status_history.sql',
+    '0008_agent_plans.sql',
   ];
 
   group('миграции (server/migrations)', () {

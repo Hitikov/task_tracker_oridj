@@ -118,6 +118,8 @@ class AgentService {
         _resolve(
           call,
           projectId: project.id,
+          projectKey: project.key,
+          projectName: project.name,
           members: members.map((member) => member.toJson()).toList(),
           statuses: statuses.map((status) => status.toJson()).toList(),
           types: types.map((type) => type.toJson()).toList(),
@@ -277,6 +279,8 @@ class AgentService {
   AgentOperation _resolve(
     AgentToolCall call, {
     required String projectId,
+    required String projectKey,
+    required String projectName,
     required List<Map<String, Object?>> members,
     required List<Map<String, Object?>> statuses,
     required List<Map<String, Object?>> types,
@@ -287,7 +291,11 @@ class AgentService {
 
     if (args.containsKey('projectId')) {
       final value = _string(args, 'projectId');
-      if (value != projectId) {
+      if (value == projectId ||
+          value.toUpperCase() == projectKey.toUpperCase() ||
+          value.toLowerCase() == projectName.toLowerCase()) {
+        args['projectId'] = projectId;
+      } else {
         throw _badField('projectId');
       }
       preview.add('проект $projectId');

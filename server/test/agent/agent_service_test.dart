@@ -1,10 +1,9 @@
 import 'package:arij_server/src/ai/llm_client.dart';
 import 'package:arij_server/src/http/api_exception.dart';
-import 'package:arij_server/src/repositories/project_repository.dart';
+import 'package:arij_server/src/services/agent_service.dart';
 import 'package:arij_server/src/services/board_service.dart';
 import 'package:arij_server/src/services/project_service.dart';
 import 'package:arij_server/src/services/task_service.dart';
-import 'package:arij_server/src/services/agent_service.dart';
 import 'package:test/test.dart';
 
 import '../auth/fake_user_repository.dart';
@@ -37,7 +36,7 @@ void main() {
     boardRepository = FakeBoardRepository();
     final board = BoardService(repository: boardRepository);
     agentRepository = FakeAgentRepository();
-    llm = FakeLlmClient(const <AgentToolCall>[]);
+    llm = FakeLlmClient(<AgentToolCall>[]);
     service = AgentService(
       llmClient: llm,
       repository: agentRepository,
@@ -115,10 +114,7 @@ void main() {
     expect(plan.operations.first.arguments['projectId'], projectId);
     expect(plan.operations.first.arguments['statusId'], statusId);
     expect(plan.operations.first.arguments['typeId'], typeId);
-    expect(
-      (await taskRepository.listTasks(userId: userId, projectId: projectId)),
-      isEmpty,
-    );
+    expect((await taskRepository.findTasks(projectId: projectId)), isEmpty);
   });
 
   test('applyPlan creates a task and records audit once', () async {
@@ -145,7 +141,7 @@ void main() {
 
     expect(applied.status, 'applied');
     expect(
-      (await taskRepository.listTasks(userId: userId, projectId: projectId)),
+      (await taskRepository.findTasks(projectId: projectId)),
       hasLength(1),
     );
     expect(agentRepository.operations, hasLength(1));
@@ -168,7 +164,6 @@ void main() {
           'projectId': 'ARIJ',
           'kind': 'task',
           'title': 'Задача',
-          'statusId': 'invented-status',
         },
       ),
     ]);
@@ -181,6 +176,19 @@ void main() {
       service.applyPlan(userId: userId, planId: plan.id, confirm: false),
       throwsA(isA<ApiException>()),
     );
+
+    llm.calls.clear();
+    llm.calls.addAll(<AgentToolCall>[
+      const AgentToolCall(
+        name: 'create_task',
+        arguments: <String, Object?>{
+          'projectId': 'ARIJ',
+          'kind': 'task',
+          'title': 'Задача',
+          'statusId': 'invented-status',
+        },
+      ),
+    ]);
     await expectLater(
       service.createPlan(userId: userId, message: 'Ещё задача'),
       throwsA(isA<ApiException>()),
