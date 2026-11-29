@@ -36,7 +36,7 @@ void main() {
     boardRepository = FakeBoardRepository();
     final board = BoardService(repository: boardRepository);
     agentRepository = FakeAgentRepository();
-    llm = FakeLlmClient(const <AgentToolCall>[]);
+    llm = FakeLlmClient(<AgentToolCall>[]);
     service = AgentService(
       llmClient: llm,
       repository: agentRepository,
