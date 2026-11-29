@@ -53,7 +53,8 @@ class AgentService {
         ? projects.first
         : projects.firstWhere(
             (item) =>
-                item.id == projectId || item.key == projectId.trim().toUpperCase(),
+                item.id == projectId ||
+                item.key == projectId.trim().toUpperCase(),
             orElse: () => throw const ApiException(
               404,
               'project_not_found',
@@ -79,7 +80,9 @@ class AgentService {
     );
 
     final context = StringBuffer()
-      ..writeln('Проект: ${project.name} (ключ ${project.key}, id ${project.id})')
+      ..writeln(
+        'Проект: ${project.name} (ключ ${project.key}, id ${project.id})',
+      )
       ..writeln(
         'Участники: ${members.map((member) => '${member.name} — ${member.userId}').join('; ')}',
       )
@@ -263,7 +266,11 @@ class AgentService {
         );
         return task.toJson();
       default:
-        throw const ApiException(400, 'validation_error', 'Неизвестное действие');
+        throw const ApiException(
+          400,
+          'validation_error',
+          'Неизвестное действие',
+        );
     }
   }
 
@@ -310,10 +317,7 @@ class AgentService {
       );
     }
     if (args.containsKey('assigneeId')) {
-      args['assigneeId'] = _resolveMember(
-        _string(args, 'assigneeId'),
-        members,
-      );
+      args['assigneeId'] = _resolveMember(_string(args, 'assigneeId'), members);
     }
     if (args.containsKey('dueDate')) {
       final date = _date(_string(args, 'dueDate'));
@@ -357,7 +361,8 @@ class AgentService {
     for (final row in rows) {
       if (row[idField] == value ||
           (row[nameField] is String &&
-              (row[nameField] as String).toLowerCase() == value.toLowerCase())) {
+              (row[nameField] as String).toLowerCase() ==
+                  value.toLowerCase())) {
         return row[idField] as String;
       }
     }
@@ -368,9 +373,11 @@ class AgentService {
     for (final member in members) {
       if (member['userId'] == value ||
           (member['name'] is String &&
-              (member['name'] as String).toLowerCase() == value.toLowerCase()) ||
+              (member['name'] as String).toLowerCase() ==
+                  value.toLowerCase()) ||
           (member['email'] is String &&
-              (member['email'] as String).toLowerCase() == value.toLowerCase())) {
+              (member['email'] as String).toLowerCase() ==
+                  value.toLowerCase())) {
         return member['userId'] as String;
       }
     }
@@ -400,7 +407,12 @@ class AgentService {
       return const ApiException(403, 'forbidden', 'Недостаточно прав');
     }
     if (error is NotFoundException) {
-      return ApiException(404, error.code, error.message, details: error.details);
+      return ApiException(
+        404,
+        error.code,
+        error.message,
+        details: error.details,
+      );
     }
     return const ApiException(
       500,
@@ -447,7 +459,9 @@ class AgentService {
     final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
         '${hex.substring(20)}';

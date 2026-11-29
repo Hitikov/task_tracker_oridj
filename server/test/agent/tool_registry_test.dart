@@ -46,10 +46,7 @@ void main() {
   test('update_task needs at least one editable field', () {
     expect(
       () => AgentTools.validate(
-        const AgentToolCall(
-          name: 'update_task',
-          arguments: {'taskId': 'x'},
-        ),
+        const AgentToolCall(name: 'update_task', arguments: {'taskId': 'x'}),
       ),
       throwsA(isA<LlmInvalidResponseException>()),
     );

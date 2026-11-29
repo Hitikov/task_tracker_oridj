@@ -40,7 +40,8 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    final controller = container.read(agentControllerProvider('proj-1').notifier);
+    final controller =
+        container.read(agentControllerProvider('proj-1').notifier);
     await controller.preview('Создай задачу');
 
     var plan = container.read(agentControllerProvider('proj-1')).value;

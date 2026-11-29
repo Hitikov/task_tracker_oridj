@@ -10,11 +10,7 @@ abstract interface class AgentRepository {
 
   Future<AgentPlan?> findPlan(String planId, String userId);
 
-  Future<void> markPlan(
-    String planId,
-    String status,
-    Object? result,
-  );
+  Future<void> markPlan(String planId, String status, Object? result);
 
   Future<void> recordOperation({
     required String planId,

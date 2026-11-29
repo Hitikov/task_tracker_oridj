@@ -115,10 +115,10 @@ void main() {
     expect(plan.operations.first.arguments['projectId'], projectId);
     expect(plan.operations.first.arguments['statusId'], statusId);
     expect(plan.operations.first.arguments['typeId'], typeId);
-    expect((await taskRepository.listTasks(
-      userId: userId,
-      projectId: projectId,
-    )), isEmpty);
+    expect(
+      (await taskRepository.listTasks(userId: userId, projectId: projectId)),
+      isEmpty,
+    );
   });
 
   test('applyPlan creates a task and records audit once', () async {
@@ -144,10 +144,10 @@ void main() {
     );
 
     expect(applied.status, 'applied');
-    expect((await taskRepository.listTasks(
-      userId: userId,
-      projectId: projectId,
-    )), hasLength(1));
+    expect(
+      (await taskRepository.listTasks(userId: userId, projectId: projectId)),
+      hasLength(1),
+    );
     expect(agentRepository.operations, hasLength(1));
     expect(agentRepository.operations.first['status'], 'success');
 
@@ -172,7 +172,10 @@ void main() {
         },
       ),
     ]);
-    final plan = await service.createPlan(userId: userId, message: 'Создай задачу');
+    final plan = await service.createPlan(
+      userId: userId,
+      message: 'Создай задачу',
+    );
 
     await expectLater(
       service.applyPlan(userId: userId, planId: plan.id, confirm: false),

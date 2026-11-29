@@ -6,8 +6,8 @@ import 'tasks_providers.dart';
 
 final agentControllerProvider =
     AsyncNotifierProvider.family<AgentController, AgentPlan?, String>(
-      AgentController.new,
-    );
+  AgentController.new,
+);
 
 class AgentController extends AsyncNotifier<AgentPlan?> {
   AgentController(this.projectId);
@@ -21,9 +21,9 @@ class AgentController extends AsyncNotifier<AgentPlan?> {
     state = const AsyncValue<AgentPlan?>.loading();
     try {
       final data = await ref.read(apiClientProvider).createAgentPlan(
-        message,
-        projectId: projectId,
-      );
+            message,
+            projectId: projectId,
+          );
       state = AsyncValue<AgentPlan?>.data(AgentPlan.fromJson(data));
     } catch (error, stackTrace) {
       state = AsyncValue<AgentPlan?>.error(error, stackTrace);
@@ -37,9 +37,8 @@ class AgentController extends AsyncNotifier<AgentPlan?> {
     }
     state = const AsyncValue<AgentPlan?>.loading();
     try {
-      final data = await ref
-          .read(apiClientProvider)
-          .applyAgentPlan(plan.planId);
+      final data =
+          await ref.read(apiClientProvider).applyAgentPlan(plan.planId);
       state = AsyncValue<AgentPlan?>.data(AgentPlan.fromJson(data));
       ref.invalidate(tasksProvider(projectId));
       ref.invalidate(boardProvider(projectId));

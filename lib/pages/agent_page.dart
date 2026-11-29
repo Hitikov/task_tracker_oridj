@@ -58,7 +58,8 @@ class _AgentPageState extends ConsumerState<AgentPage> {
           enabled: !state.isLoading,
           decoration: const InputDecoration(
             labelText: 'Запрос',
-            hintText: 'Например: создай задачу «Исправить вход» с высоким приоритетом',
+            hintText:
+                'Например: создай задачу «Исправить вход» с высоким приоритетом',
             border: OutlineInputBorder(),
           ),
         ),
@@ -82,7 +83,8 @@ class _AgentPageState extends ConsumerState<AgentPage> {
               child: Text(_message(state.error)),
             ),
           ),
-        if (plan != null && !plan.isApplied) _buildPreview(context, project.id, plan),
+        if (plan != null && !plan.isApplied)
+          _buildPreview(context, project.id, plan),
         if (plan != null && plan.isApplied)
           Card(
             child: Padding(
@@ -116,9 +118,8 @@ class _AgentPageState extends ConsumerState<AgentPage> {
         Row(
           children: <Widget>[
             FilledButton.icon(
-              onPressed: () => ref
-                  .read(agentControllerProvider(projectId).notifier)
-                  .apply(),
+              onPressed: () =>
+                  ref.read(agentControllerProvider(projectId).notifier).apply(),
               icon: const Icon(Icons.check_circle_outline),
               label: const Text('Подтвердить и сохранить'),
             ),

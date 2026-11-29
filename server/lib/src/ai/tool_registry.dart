@@ -37,9 +37,7 @@ class AgentTools {
     _tool(
       listMetadata,
       'Участники, типы и статусы проекта. Вернуть перед созданием или изменением задачи.',
-      <String, Object?>{
-        'projectId': _string('Идентификатор или ключ проекта'),
-      },
+      <String, Object?>{'projectId': _string('Идентификатор или ключ проекта')},
       const <String>['projectId'],
     ),
     _tool(
@@ -56,7 +54,11 @@ class AgentTools {
       'Создать задачу в проекте. Использовать только идентификаторы из контекста.',
       <String, Object?>{
         'projectId': _string('Идентификатор или ключ проекта'),
-        'kind': _enum('epic, task или subtask', <String>['epic', 'task', 'subtask']),
+        'kind': _enum('epic, task или subtask', <String>[
+          'epic',
+          'task',
+          'subtask',
+        ]),
         'title': _string('Название задачи от 1 до 200 символов'),
         'typeId': _string('Идентификатор типа из контекста'),
         'statusId': _string('Идентификатор статуса из контекста'),
@@ -115,15 +117,20 @@ class AgentTools {
   }
 
   static void validate(AgentToolCall call) {
-    if (!<String>{...writable, listProjects, listMetadata, listTasks}.contains(
-      call.name,
-    )) {
+    if (!<String>{
+      ...writable,
+      listProjects,
+      listMetadata,
+      listTasks,
+    }.contains(call.name)) {
       throw const LlmInvalidResponseException(
         'Модель предложила неизвестное действие.',
       );
     }
     for (final entry in call.arguments.entries) {
-      if (entry.value != null && entry.value is! String && entry.value is! int) {
+      if (entry.value != null &&
+          entry.value is! String &&
+          entry.value is! int) {
         throw const LlmInvalidResponseException(
           'Модель передала некорректное значение поля.',
         );
@@ -202,8 +209,10 @@ class AgentTools {
     };
   }
 
-  static Map<String, Object?> _string(String description) =>
-      <String, Object?>{'type': 'string', 'description': description};
+  static Map<String, Object?> _string(String description) => <String, Object?>{
+    'type': 'string',
+    'description': description,
+  };
 
   static Map<String, Object?> _enum(String description, List<String> values) =>
       <String, Object?>{
@@ -237,7 +246,11 @@ class AgentTools {
     }
   }
 
-  static void _checkEnum(AgentToolCall call, String field, List<String> values) {
+  static void _checkEnum(
+    AgentToolCall call,
+    String field,
+    List<String> values,
+  ) {
     final value = call.arguments[field];
     if (value == null) {
       return;

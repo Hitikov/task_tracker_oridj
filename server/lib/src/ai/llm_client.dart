@@ -124,9 +124,7 @@ class GemmaLlmClient implements LlmClient {
     }
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty || choices.first is! Map) {
-      throw const LlmInvalidResponseException(
-        'Модель вернула пустой ответ.',
-      );
+      throw const LlmInvalidResponseException('Модель вернула пустой ответ.');
     }
     final messagePart = (choices.first as Map)['message'];
     if (messagePart is! Map) {

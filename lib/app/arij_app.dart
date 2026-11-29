@@ -42,11 +42,11 @@ class ArijApp extends ConsumerWidget {
         );
       },
       home: authenticatedUser != null
-            ? HomePage(
-                login: authenticatedUser.email,
-                demoMode: demoMode,
-                aiAgentEnabled: aiAgentEnabled,
-              )
+          ? HomePage(
+              login: authenticatedUser.email,
+              demoMode: demoMode,
+              aiAgentEnabled: aiAgentEnabled,
+            )
           : LoginPage(demoMode: demoMode),
     );
   }

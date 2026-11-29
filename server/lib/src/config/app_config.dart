@@ -116,10 +116,9 @@ class AppConfig {
 
     final aiEnabled = flag('AI_AGENT_ENABLED', defaultValue: false);
     final gemmaBaseUrl = environment['GEMMA_BASE_URL']?.trim();
-    final baseUrl =
-        gemmaBaseUrl == null || gemmaBaseUrl.isEmpty
-            ? defaultGemmaBaseUrl
-            : gemmaBaseUrl;
+    final baseUrl = gemmaBaseUrl == null || gemmaBaseUrl.isEmpty
+        ? defaultGemmaBaseUrl
+        : gemmaBaseUrl;
     if (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://')) {
       issues.add('GEMMA_BASE_URL must start with http:// or https://');
     }

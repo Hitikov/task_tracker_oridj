@@ -76,21 +76,19 @@ Handler buildHandler({
     repository: TaskBackedBoardRepository(taskRepository, database),
   );
   late final BoardRoutes boardRoutes = BoardRoutes(boardService);
-  late final AgentRoutes? agentRoutes =
-      resolvedConfig.aiEnabled
-          ? AgentRoutes(
-              agentService ??
-                  AgentService(
-                    llmClient:
-                        llmClient ?? GemmaLlmClient(resolvedConfig),
-                    repository:
-                        agentRepository ?? PostgresAgentRepository(database),
-                    projectService: projectService,
-                    taskService: taskService,
-                    boardService: boardService,
-                  ),
-            )
-          : null;
+  late final AgentRoutes? agentRoutes = resolvedConfig.aiEnabled
+      ? AgentRoutes(
+          agentService ??
+              AgentService(
+                llmClient: llmClient ?? GemmaLlmClient(resolvedConfig),
+                repository:
+                    agentRepository ?? PostgresAgentRepository(database),
+                projectService: projectService,
+                taskService: taskService,
+                boardService: boardService,
+              ),
+        )
+      : null;
   late final Middleware projectAuth = authMiddleware(
     jwtSecret: jwtSecret ?? resolvedConfig.jwtSecret,
     repository: repository,

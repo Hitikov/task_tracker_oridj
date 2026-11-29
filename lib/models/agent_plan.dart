@@ -12,8 +12,8 @@ class AgentOperation {
       arguments: raw is Map<String, dynamic>
           ? raw
           : raw is Map
-          ? Map<String, dynamic>.from(raw)
-          : <String, dynamic>{},
+              ? Map<String, dynamic>.from(raw)
+              : <String, dynamic>{},
       preview: json['preview'] as String? ?? '',
     );
   }
