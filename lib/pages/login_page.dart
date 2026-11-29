@@ -12,9 +12,14 @@ import 'register_page.dart';
 /// Дополнительно доступен демо-вход `12345/12345` (см. [demoLogin],
 /// [demoPassword]) — локальный, без сети, включён через `DEMO_MODE=true`.
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key, this.demoMode = false});
+  const LoginPage({
+    super.key,
+    this.demoMode = false,
+    this.aiAgentEnabled = false,
+  });
 
   final bool demoMode;
+  final bool aiAgentEnabled;
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
@@ -86,6 +91,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           builder: (_) => HomePage(
             login: login,
             demoMode: true,
+            aiAgentEnabled: widget.aiAgentEnabled,
           ),
         ),
       );
@@ -105,6 +111,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           builder: (_) => HomePage(
             login: login,
             demoMode: widget.demoMode,
+            aiAgentEnabled: widget.aiAgentEnabled,
           ),
         ),
       );
@@ -117,7 +124,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _openRegistration() async {
     final registeredLogin = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(builder: (_) => const RegisterPage()),
+      MaterialPageRoute<String>(
+        builder: (_) => RegisterPage(
+          aiAgentEnabled: widget.aiAgentEnabled,
+        ),
+      ),
     );
 
     if (!mounted || registeredLogin == null) {

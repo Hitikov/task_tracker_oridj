@@ -88,7 +88,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     ref.read(authSessionProvider.notifier).logout();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => LoginPage(demoMode: widget.demoMode),
+        builder: (_) => LoginPage(
+          demoMode: widget.demoMode,
+          aiAgentEnabled: widget.aiAgentEnabled,
+        ),
       ),
     );
   }

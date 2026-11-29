@@ -47,7 +47,10 @@ class ArijApp extends ConsumerWidget {
               demoMode: demoMode,
               aiAgentEnabled: aiAgentEnabled,
             )
-          : LoginPage(demoMode: demoMode),
+          : LoginPage(
+              demoMode: demoMode,
+              aiAgentEnabled: aiAgentEnabled,
+            ),
     );
   }
 }
