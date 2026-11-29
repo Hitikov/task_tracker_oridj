@@ -1,10 +1,9 @@
 import 'package:arij_server/src/ai/llm_client.dart';
 import 'package:arij_server/src/http/api_exception.dart';
-import 'package:arij_server/src/repositories/project_repository.dart';
+import 'package:arij_server/src/services/agent_service.dart';
 import 'package:arij_server/src/services/board_service.dart';
 import 'package:arij_server/src/services/project_service.dart';
 import 'package:arij_server/src/services/task_service.dart';
-import 'package:arij_server/src/services/agent_service.dart';
 import 'package:test/test.dart';
 
 import '../auth/fake_user_repository.dart';
@@ -116,7 +115,7 @@ void main() {
     expect(plan.operations.first.arguments['statusId'], statusId);
     expect(plan.operations.first.arguments['typeId'], typeId);
     expect(
-      (await taskRepository.listTasks(userId: userId, projectId: projectId)),
+      (await taskRepository.findTasks(projectId: projectId)),
       isEmpty,
     );
   });
@@ -145,7 +144,7 @@ void main() {
 
     expect(applied.status, 'applied');
     expect(
-      (await taskRepository.listTasks(userId: userId, projectId: projectId)),
+      (await taskRepository.findTasks(projectId: projectId)),
       hasLength(1),
     );
     expect(agentRepository.operations, hasLength(1));

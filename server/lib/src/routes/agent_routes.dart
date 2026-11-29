@@ -71,7 +71,7 @@ class AgentRoutes {
           400,
           'validation_error',
           'Подтвердите применение плана',
-          details: const <String, Object?>{'field': 'confirm'},
+          details: <String, Object?>{'field': 'confirm'},
         );
       }
       final plan = await service.applyPlan(
