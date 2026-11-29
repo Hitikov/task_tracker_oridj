@@ -138,7 +138,7 @@ class _AgentPageState extends ConsumerState<AgentPage> {
     );
   }
 
-  String _message(Object error) {
+  String _message(Object? error) {
     if (error is ApiException) {
       return error.message;
     }
