@@ -276,13 +276,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
       HomeSection.projects => const ProjectsPage(),
       HomeSection.members => _buildMembersSection(selectedProject),
-      HomeSection.aiAgent => widget.aiAgentEnabled
-          ? const AgentPage()
-          : const SectionPlaceholder(
-              icon: Icons.smart_toy_outlined,
-              title: 'ИИ-агент',
-              description: 'Функция выключена в этой сборке.',
-            ),
+      HomeSection.aiAgent => const AgentPage(),
       HomeSection.roadmap => const RoadmapView(),
     };
   }
