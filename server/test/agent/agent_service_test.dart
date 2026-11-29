@@ -114,10 +114,7 @@ void main() {
     expect(plan.operations.first.arguments['projectId'], projectId);
     expect(plan.operations.first.arguments['statusId'], statusId);
     expect(plan.operations.first.arguments['typeId'], typeId);
-    expect(
-      (await taskRepository.findTasks(projectId: projectId)),
-      isEmpty,
-    );
+    expect((await taskRepository.findTasks(projectId: projectId)), isEmpty);
   });
 
   test('applyPlan creates a task and records audit once', () async {
