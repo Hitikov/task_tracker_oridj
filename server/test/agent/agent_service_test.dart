@@ -164,7 +164,6 @@ void main() {
           'projectId': 'ARIJ',
           'kind': 'task',
           'title': 'Задача',
-          'statusId': 'invented-status',
         },
       ),
     ]);
@@ -177,6 +176,17 @@ void main() {
       service.applyPlan(userId: userId, planId: plan.id, confirm: false),
       throwsA(isA<ApiException>()),
     );
+
+    llm.calls.clear();
+    llm.calls.add(const AgentToolCall(
+      name: 'create_task',
+      arguments: <String, Object?>{
+        'projectId': 'ARIJ',
+        'kind': 'task',
+        'title': 'Задача',
+        'statusId': 'invented-status',
+      },
+    ));
     await expectLater(
       service.createPlan(userId: userId, message: 'Ещё задача'),
       throwsA(isA<ApiException>()),
