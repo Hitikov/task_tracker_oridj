@@ -44,6 +44,7 @@ void main() {
     final container = containerFor(api);
     addTearDown(container.dispose);
 
+    await container.read(agentChatProvider('proj-1').future);
     final controller = container.read(agentChatProvider('proj-1').notifier);
     await controller.send('Что делает агент?');
 
@@ -71,6 +72,7 @@ void main() {
     final container = containerFor(api);
     addTearDown(container.dispose);
 
+    await container.read(agentChatProvider('proj-1').future);
     final controller = container.read(agentChatProvider('proj-1').notifier);
     await controller.send('Создай задачу Тест');
     var messages = container.read(agentChatProvider('proj-1')).value!;
