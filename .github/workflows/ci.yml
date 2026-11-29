@@ -255,10 +255,10 @@ jobs:
           echo "ANDROID_SIGNING=release" >> "$GITHUB_ENV"
 
       - name: Build APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }}
+        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }} --dart-define=AI_AGENT_UI=true
 
       - name: Build AAB
-        run: flutter build appbundle --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }}
+        run: flutter build appbundle --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }} --dart-define=AI_AGENT_UI=true
 
       - name: Package artifacts
         run: |
@@ -314,7 +314,7 @@ jobs:
           "version=$($line.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
 
       - name: Build Windows release
-        run: flutter build windows --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }}
+        run: flutter build windows --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }} --dart-define=AI_AGENT_UI=true
 
       - name: Package artifact
         shell: pwsh
@@ -363,7 +363,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Web release
-        run: flutter build web --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }}
+        run: flutter build web --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:8080' }} --dart-define=AI_AGENT_UI=true
 
       - name: Smoke check Web index.html
         run: |

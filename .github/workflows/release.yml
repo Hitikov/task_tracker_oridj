@@ -289,10 +289,10 @@ jobs:
           esac
 
       - name: Build APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }} --dart-define=AI_AGENT_UI=true
 
       - name: Build AAB
-        run: flutter build appbundle --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+        run: flutter build appbundle --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }} --dart-define=AI_AGENT_UI=true
 
       - name: Package artifacts
         run: |
@@ -366,7 +366,7 @@ jobs:
           }
 
       - name: Build Windows release
-        run: flutter build windows --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+        run: flutter build windows --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }} --dart-define=AI_AGENT_UI=true
 
       - name: Package release
         shell: pwsh
@@ -465,7 +465,7 @@ jobs:
           esac
 
       - name: Build Web release
-        run: flutter build web --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+        run: flutter build web --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }} --dart-define=AI_AGENT_UI=true
 
       - name: Smoke check Web index.html
         run: |
