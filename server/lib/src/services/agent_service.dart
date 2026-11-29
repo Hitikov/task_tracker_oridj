@@ -19,6 +19,9 @@ class AgentService {
   });
 
   static const Duration planTtl = Duration(minutes: 10);
+  static const int maxHistoryMessages = 20;
+  static const int maxMessageChars = 4000;
+  static const int maxHistoryChars = 12000;
 
   final LlmClient llmClient;
   final AgentRepository repository;
@@ -30,6 +33,7 @@ class AgentService {
     required String userId,
     required String message,
     String? projectId,
+    List<AgentChatMessage> history = const <AgentChatMessage>[],
   }) async {
     if (message.trim().isEmpty) {
       throw const ApiException(
@@ -39,6 +43,29 @@ class AgentService {
         details: <String, Object?>{'field': 'message'},
       );
     }
+
+    final normalized = <AgentChatMessage>[];
+    var total = 0;
+    for (final entry in history) {
+      if (entry.role != 'user' && entry.role != 'assistant') {
+        continue;
+      }
+      final text = entry.content.trim();
+      if (text.isEmpty) {
+        continue;
+      }
+      final clipped = text.length > maxMessageChars
+          ? text.substring(0, maxMessageChars)
+          : text;
+      total += clipped.length;
+      if (total > maxHistoryChars) {
+        break;
+      }
+      normalized.add(AgentChatMessage(role: entry.role, content: clipped));
+    }
+    final safeHistory = normalized.length > maxHistoryMessages
+        ? normalized.sublist(normalized.length - maxHistoryMessages)
+        : normalized;
 
     final projects = await projectService.listProjects(userId);
     if (projects.isEmpty) {
@@ -102,14 +129,34 @@ class AgentService {
       }
     }
 
-    final calls = await llmClient.plan(
+    final response = await llmClient.plan(
       message: message,
       context: context.toString(),
       tools: AgentTools.writableDefinitions(),
+      history: safeHistory,
     );
 
+    if (response.calls.isEmpty) {
+      final reply = response.content?.trim();
+      if (reply == null || reply.isEmpty) {
+        throw const LlmInvalidResponseException(
+          'Не удалось понять запрос. Попробуйте переформулировать.',
+        );
+      }
+      return AgentPlan(
+        id: _newId(),
+        userId: userId,
+        projectId: project.id,
+        message: message.trim(),
+        operations: const <AgentOperation>[],
+        status: 'replied',
+        expiresAt: DateTime.now().toUtc().add(planTtl),
+        reply: reply,
+      );
+    }
+
     final operations = <AgentOperation>[];
-    for (final call in calls) {
+    for (final call in response.calls) {
       AgentTools.validate(call);
       if (!AgentTools.writable.contains(call.name)) {
         continue;

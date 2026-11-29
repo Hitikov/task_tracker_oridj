@@ -23,6 +23,25 @@ class AgentOperation {
   final String preview;
 }
 
+class AgentChatMessage {
+  const AgentChatMessage({required this.role, required this.content});
+
+  factory AgentChatMessage.fromJson(Map<String, dynamic> json) {
+    return AgentChatMessage(
+      role: json['role'] as String? ?? 'user',
+      content: json['content'] as String? ?? '',
+    );
+  }
+
+  final String role;
+  final String content;
+
+  Map<String, String> toJson() => <String, String>{
+        'role': role,
+        'content': content,
+      };
+}
+
 class AgentPlan {
   const AgentPlan({
     required this.planId,
@@ -32,6 +51,7 @@ class AgentPlan {
     required this.expiresAt,
     this.projectId,
     this.result,
+    this.reply,
   });
 
   factory AgentPlan.fromJson(Map<String, dynamic> json) {
@@ -51,6 +71,7 @@ class AgentPlan {
       expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       result: json['result'],
+      reply: json['reply'] as String?,
     );
   }
 
@@ -61,6 +82,9 @@ class AgentPlan {
   final List<AgentOperation> operations;
   final DateTime expiresAt;
   final Object? result;
+  final String? reply;
 
   bool get isApplied => status == 'applied';
+
+  bool get isReplied => status == 'replied';
 }

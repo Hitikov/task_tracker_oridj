@@ -38,10 +38,41 @@ class AgentRoutes {
           details: <String, Object?>{'field': 'projectId'},
         );
       }
+      final rawHistory = body['history'];
+      if (rawHistory != null && rawHistory is! List) {
+        throw const ApiException(
+          400,
+          'validation_error',
+          'Некорректная история диалога',
+          details: <String, Object?>{'field': 'history'},
+        );
+      }
+      final history = <AgentChatMessage>[];
+      final rawList = rawHistory is List ? rawHistory : const <Object>[];
+      for (final entry in rawList) {
+        if (entry is! Map ||
+            (entry['role'] != 'user' && entry['role'] != 'assistant') ||
+            entry['content'] is! String ||
+            (entry['content'] as String).trim().isEmpty) {
+          throw const ApiException(
+            400,
+            'validation_error',
+            'Некорректное сообщение в истории',
+            details: <String, Object?>{'field': 'history'},
+          );
+        }
+        history.add(
+          AgentChatMessage(
+            role: entry['role'] as String,
+            content: (entry['content'] as String).trim(),
+          ),
+        );
+      }
       final plan = await service.createPlan(
         userId: user.id,
         message: message,
         projectId: projectId as String?,
+        history: history,
       );
       return jsonResponse(plan.toJson(), statusCode: 201);
     } on Object catch (error) {

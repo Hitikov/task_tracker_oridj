@@ -41,6 +41,7 @@ class AgentPlan {
     required this.status,
     required this.expiresAt,
     this.result,
+    this.reply,
   });
 
   final String id;
@@ -51,8 +52,11 @@ class AgentPlan {
   final String status;
   final DateTime expiresAt;
   final Object? result;
+  final String? reply;
 
   bool get isApplied => status == 'applied';
+
+  bool get isReplied => status == 'replied';
 
   bool get isExpired => DateTime.now().toUtc().isAfter(expiresAt);
 
@@ -64,5 +68,6 @@ class AgentPlan {
     'operations': operations.map((operation) => operation.toJson()).toList(),
     'expiresAt': expiresAt.toIso8601String(),
     'result': result,
+    'reply': reply,
   };
 }
