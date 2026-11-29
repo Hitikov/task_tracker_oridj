@@ -12,7 +12,9 @@ import '../state/auth_providers.dart';
 /// диалог «Вы зарегистрированы», а кнопка «Продолжить» открывает главный экран
 /// (сервер вернул JWT, поэтому сессия уже активна).
 class RegisterPage extends ConsumerStatefulWidget {
-  const RegisterPage({super.key});
+  const RegisterPage({super.key, this.aiAgentEnabled = false});
+
+  final bool aiAgentEnabled;
 
   @override
   ConsumerState<RegisterPage> createState() => _RegisterPageState();
@@ -139,6 +141,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   MaterialPageRoute<void>(
                     builder: (_) => HomePage(
                       login: _emailController.text.trim(),
+                      aiAgentEnabled: widget.aiAgentEnabled,
                     ),
                   ),
                 );
