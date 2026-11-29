@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/project.dart';
+import 'agent_page.dart';
 import '../state/auth_providers.dart';
 import '../state/members_providers.dart';
 import '../updates/update_controller.dart';
@@ -23,12 +24,16 @@ class HomePage extends ConsumerStatefulWidget {
     super.key,
     required this.login,
     this.demoMode = false,
+    this.aiAgentEnabled = false,
   });
 
   final String login;
 
   /// Демо-режим: локальный вход `12345/12345` без сервера.
   final bool demoMode;
+
+  /// Пункт «ИИ-агент» включается сборкой `--dart-define=AI_AGENT_UI=true`.
+  final bool aiAgentEnabled;
 
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
@@ -173,6 +178,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 onSectionSelected: _selectSection,
                 onLogout: _logout,
                 closeOnSelect: true,
+                aiAgentEnabled: widget.aiAgentEnabled,
               ),
             ),
       body: Column(
@@ -198,6 +204,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       selectedSection: _selectedSection,
                       onSectionSelected: _selectSection,
                       onLogout: _logout,
+                      aiAgentEnabled: widget.aiAgentEnabled,
                     ),
                   ),
                   MouseRegion(
@@ -266,6 +273,13 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
       HomeSection.projects => const ProjectsPage(),
       HomeSection.members => _buildMembersSection(selectedProject),
+      HomeSection.aiAgent => widget.aiAgentEnabled
+          ? const AgentPage()
+          : const SectionPlaceholder(
+              icon: Icons.smart_toy_outlined,
+              title: 'ИИ-агент',
+              description: 'Функция выключена в этой сборке.',
+            ),
       HomeSection.roadmap => const RoadmapView(),
     };
   }

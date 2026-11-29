@@ -30,6 +30,11 @@ class AppConfig {
     required this.dbUser,
     required this.dbPassword,
     required this.jwtSecret,
+    required this.aiEnabled,
+    required this.gemmaBaseUrl,
+    required this.gemmaModel,
+    required this.gemmaApiKey,
+    required this.gemmaTimeoutMs,
   });
 
   /// Parses and validates configuration from [environment].
@@ -65,6 +70,34 @@ class AppConfig {
       return parsed;
     }
 
+    bool flag(String key, {required bool defaultValue}) {
+      final raw = environment[key]?.trim().toLowerCase();
+      if (raw == null || raw.isEmpty) {
+        return defaultValue;
+      }
+      if (raw == 'true' || raw == '1') {
+        return true;
+      }
+      if (raw == 'false' || raw == '0') {
+        return false;
+      }
+      issues.add('$key must be true or false (got "$raw")');
+      return defaultValue;
+    }
+
+    int positiveInt(String key, {required int defaultValue}) {
+      final raw = environment[key]?.trim();
+      if (raw == null || raw.isEmpty) {
+        return defaultValue;
+      }
+      final parsed = int.tryParse(raw);
+      if (parsed == null || parsed < 1) {
+        issues.add('$key must be a positive integer (got "$raw")');
+        return defaultValue;
+      }
+      return parsed;
+    }
+
     final host = environment['SERVER_HOST']?.trim();
     final dbHost = required('DB_HOST');
     final dbName = required('DB_NAME');
@@ -81,6 +114,25 @@ class AppConfig {
     final serverPort = port('SERVER_PORT', defaultValue: defaultPort);
     final dbPort = port('DB_PORT');
 
+    final aiEnabled = flag('AI_AGENT_ENABLED', defaultValue: false);
+    final gemmaBaseUrl = environment['GEMMA_BASE_URL']?.trim();
+    final baseUrl =
+        gemmaBaseUrl == null || gemmaBaseUrl.isEmpty
+            ? defaultGemmaBaseUrl
+            : gemmaBaseUrl;
+    if (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://')) {
+      issues.add('GEMMA_BASE_URL must start with http:// or https://');
+    }
+    final gemmaModel = environment['GEMMA_MODEL']?.trim() ?? '';
+    if (aiEnabled && gemmaModel.isEmpty) {
+      issues.add('GEMMA_MODEL is required when AI_AGENT_ENABLED=true');
+    }
+    final timeoutMs = positiveInt(
+      'GEMMA_TIMEOUT_MS',
+      defaultValue: defaultGemmaTimeoutMs,
+    );
+    final gemmaApiKey = environment['GEMMA_API_KEY']?.trim() ?? '';
+
     if (issues.isNotEmpty) {
       throw ConfigException(issues);
     }
@@ -94,6 +146,11 @@ class AppConfig {
       dbUser: dbUser,
       dbPassword: dbPassword,
       jwtSecret: jwtSecret,
+      aiEnabled: aiEnabled,
+      gemmaBaseUrl: baseUrl,
+      gemmaModel: gemmaModel,
+      gemmaApiKey: gemmaApiKey,
+      gemmaTimeoutMs: timeoutMs,
     );
   }
 
@@ -106,6 +163,12 @@ class AppConfig {
   /// Minimum accepted length of `JWT_SECRET`.
   static const int minJwtSecretLength = 32;
 
+  /// Default OpenAI-compatible endpoint of LM Studio on the local machine.
+  static const String defaultGemmaBaseUrl = 'http://localhost:1234/v1';
+
+  /// Default timeout for a local model call.
+  static const int defaultGemmaTimeoutMs = 30000;
+
   final String host;
   final int port;
   final String dbHost;
@@ -114,4 +177,19 @@ class AppConfig {
   final String dbUser;
   final String dbPassword;
   final String jwtSecret;
+
+  /// Whether the AI agent routes are registered (disabled by default).
+  final bool aiEnabled;
+
+  /// Base URL of a local OpenAI-compatible server (LM Studio, Ollama, ...).
+  final String gemmaBaseUrl;
+
+  /// Model identifier as shown in LM Studio, e.g. `gemma-3-4b-it`.
+  final String gemmaModel;
+
+  /// Optional token for servers that require authentication.
+  final String gemmaApiKey;
+
+  /// Timeout of one model call in milliseconds.
+  final int gemmaTimeoutMs;
 }

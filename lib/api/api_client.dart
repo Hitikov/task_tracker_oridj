@@ -194,6 +194,28 @@ class ApiClient {
     return patch('/api/v1/tasks/$taskId/status', body: {'statusId': statusId});
   }
 
+  /// Создаёт план изменений задач по запросу на естественном языке.
+  Future<Map<String, dynamic>> createAgentPlan(
+    String message, {
+    String? projectId,
+  }) {
+    return post(
+      '/api/v1/agent/plans',
+      body: <String, dynamic>{
+        'message': message,
+        if (projectId != null && projectId.isNotEmpty) 'projectId': projectId,
+      },
+    );
+  }
+
+  /// Применяет план после явного подтверждения пользователя.
+  Future<Map<String, dynamic>> applyAgentPlan(String planId) {
+    return post(
+      '/api/v1/agent/plans/$planId/apply',
+      body: <String, dynamic>{'confirm': true},
+    );
+  }
+
   /// Добавляет query-параметры к пути (пустые значения игнорируются).
   String _withQuery(String path, Map<String, String>? query) {
     if (query == null || query.isEmpty) return path;

@@ -6,6 +6,7 @@ enum HomeSection {
   createTask('Создать задачу', Icons.add_task_outlined),
   projects('Проекты', Icons.folder_outlined),
   members('Участники', Icons.group_outlined),
+  aiAgent('ИИ-агент', Icons.smart_toy_outlined),
   roadmap('Планы развития', Icons.map_outlined);
 
   const HomeSection(this.title, this.icon);

@@ -10,6 +10,8 @@
 # Local environment files (never commit secrets; .env.example is tracked)
 .env
 .env.local
+.env.*
+!.env.example
 
 # IDE files
 .idea/

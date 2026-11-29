@@ -46,7 +46,7 @@ Job `test` запускается только после успешного `li
 - `flutter test --reporter expanded --coverage`;
 - отчёт покрытия `coverage/lcov.info` прикладывается как artifact на 7 дней.
 
-Клиентские тесты (всего 84 на `main` `d5204a0`): `api_client_test.dart`
+Клиентские тесты (119 на `main` `2e00a3a`): `api_client_test.dart`
 (заголовок Bearer, разбор ошибок), `auth_repository_test.dart`,
 `demo_auth_test.dart`, `person_controller_test.dart`, `state_providers_test.dart`,
 `tasks_test.dart` (репозиторий, оптимистичные обновления, фильтры и доска),
@@ -54,7 +54,7 @@ Job `test` запускается только после успешного `li
 `update_service_test.dart`, `widget_test.dart`.
 
 Отдельный job `backend` (PostgreSQL service) запускает `dart format/analyze/test`
-в `server/`: 279 тестов, 10 интеграционных пропускаются без живой БД.
+в `server/`: 296 тестов, 11 интеграционных пропускаются без живой БД.
 E2E-сценарий MVP и граничные случаи API описаны в
 [отчёте этапа 4](reports/stage-4.md).
 
@@ -99,7 +99,7 @@ Job `deploy` есть только в Release workflow. Он запускает�
 сборки всех трёх платформ, скачивает артефакты Android, Windows и Web, формирует
 общий `SHA256SUMS.txt` и создаёт GitHub Release с APK, AAB, Windows-архивом,
 установщиком `.exe` и Web-архивом `.zip`.
-Текущие релизы: `v2.0.0` … `v2.0.5`; готовится `v2.1.0` с результатами этапа 6.
+Опубликованные релизы: `v2.0.0` … `v2.1.0`; последний (`v2.1.0`) опубликован 25.11.2026 с результатами этапа 6 и Web-артефактом.
 Release требует заданного `API_BASE_URL` (`https://<домен>` или `http://<IP>`) и секретов `ANDROID_KEYSTORE_*`. Для IP-адреса включён HTTP с предупреждением: JWT передаётся без TLS.
 
 Smoke-проверки прерывают сборку, если отсутствует или пуст любой ожидаемый
@@ -239,10 +239,13 @@ flutter build web --release --dart-define=API_BASE_URL=http://localhost:8080
 - Web-сборка статическая: базовый URL задаётся build-time константой
   `--dart-define=API_BASE_URL`, поэтому смена адреса API требует пересборки или
   конфигурации на стороне reverse proxy.
-- Прод-развёртывание использует Caddy (`deploy/`), а не Nginx, описанный в
-  [архитектуре](architecture.md) как reverse proxy для Flutter Web.
+- Прод-развёртывание использует Caddy (`deploy/`), как зафиксировано в
+  [архитектуре](architecture.md); Nginx в контур не входит.
 - `API_BASE_URL` нужно передавать при сборке; приложение не переключает сервер
   в рантайме.
+- Тесты ИИ-агента используют `FakeLlmClient` и не требуют ни LM Studio, ни
+  `GEMMA_API_KEY`: реальная модель проверяется только вручную. Клиентский пункт
+  меню агента включается сборкой с `--dart-define=AI_AGENT_UI=true`.
 
 ## Требования к репозиторию
 
@@ -250,7 +253,8 @@ flutter build web --release --dart-define=API_BASE_URL=http://localhost:8080
 - Для публикации релиза workflow запрашивает `contents: write`. Если в
   организации включён режим «Read repository contents permission» по умолчанию,
   явные `permissions` в workflow всё равно выдают токену нужный доступ.
-- Android-сборка не требует секретов: без них используется debug-подпись.
+- CI-сборка Android не требует секретов: без них используется debug-подпись.
+  Публикация Release без всех четырёх секретов `ANDROID_KEYSTORE_*` запрещена.
 - Variable `API_BASE_URL` задаётся в **Settings → Secrets and variables →
   Actions → Variables**. В CI она необязательна (fallback
   `http://localhost:8080`), в Release обязательна и проверяется форматом.

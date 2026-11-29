@@ -14,9 +14,11 @@ class ArijApp extends ConsumerWidget {
   const ArijApp({
     super.key,
     this.demoMode = false,
+    this.aiAgentEnabled = false,
   });
 
   final bool demoMode;
+  final bool aiAgentEnabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,10 +42,11 @@ class ArijApp extends ConsumerWidget {
         );
       },
       home: authenticatedUser != null
-          ? HomePage(
-              login: authenticatedUser.email,
-              demoMode: demoMode,
-            )
+            ? HomePage(
+                login: authenticatedUser.email,
+                demoMode: demoMode,
+                aiAgentEnabled: aiAgentEnabled,
+              )
           : LoginPage(demoMode: demoMode),
     );
   }

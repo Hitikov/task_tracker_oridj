@@ -14,6 +14,7 @@ class AppSidebar extends StatelessWidget {
     required this.onSectionSelected,
     required this.onLogout,
     this.closeOnSelect = false,
+    this.aiAgentEnabled = false,
   });
 
   final String login;
@@ -23,6 +24,9 @@ class AppSidebar extends StatelessWidget {
 
   /// Если меню открыто в [Drawer], после выбора его нужно закрыть.
   final bool closeOnSelect;
+
+  /// Пункт «ИИ-агент» показывается только при включённом feature flag.
+  final bool aiAgentEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +84,8 @@ class AppSidebar extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   children: [
                     for (final section in HomeSection.values)
-                      _sectionTile(context, section),
+                      if (section != HomeSection.aiAgent || aiAgentEnabled)
+                        _sectionTile(context, section),
                   ],
                 ),
               ),

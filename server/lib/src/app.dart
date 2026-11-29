@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
+import 'ai/llm_client.dart';
 import 'config/app_config.dart';
 import 'db/database.dart';
 import 'http/cors_middleware.dart';
@@ -11,15 +12,18 @@ import 'http/json_response.dart';
 import 'http/request_id.dart';
 import 'http/request_logging.dart';
 import 'middleware/auth_middleware.dart';
+import 'repositories/agent_repository.dart';
 import 'repositories/board_repository.dart';
 import 'repositories/project_repository.dart';
 import 'repositories/task_repository.dart';
 import 'repositories/user_repository.dart';
+import 'routes/agent_routes.dart';
 import 'routes/auth_routes.dart';
 import 'routes/board_routes.dart';
 import 'routes/health_routes.dart';
 import 'routes/project_routes.dart';
 import 'routes/task_routes.dart';
+import 'services/agent_service.dart';
 import 'services/auth_service.dart';
 import 'services/board_service.dart';
 import 'services/project_service.dart';
@@ -45,6 +49,9 @@ Handler buildHandler({
   UserRepository? userRepository,
   String? jwtSecret,
   AppConfig? config,
+  LlmClient? llmClient,
+  AgentRepository? agentRepository,
+  AgentService? agentService,
 }) {
   late final AppConfig resolvedConfig =
       config ?? AppConfig.fromEnvironment(Platform.environment);
@@ -65,11 +72,25 @@ Handler buildHandler({
   late final TaskRepository taskRepository = PostgresTaskRepository(database);
   late final TaskService taskService = TaskService(repository: taskRepository);
   late final TaskRoutes taskRoutes = TaskRoutes(taskService);
-  late final BoardRoutes boardRoutes = BoardRoutes(
-    BoardService(
-      repository: TaskBackedBoardRepository(taskRepository, database),
-    ),
+  late final BoardService boardService = BoardService(
+    repository: TaskBackedBoardRepository(taskRepository, database),
   );
+  late final BoardRoutes boardRoutes = BoardRoutes(boardService);
+  late final AgentRoutes? agentRoutes =
+      resolvedConfig.aiEnabled
+          ? AgentRoutes(
+              agentService ??
+                  AgentService(
+                    llmClient:
+                        llmClient ?? GemmaLlmClient(resolvedConfig),
+                    repository:
+                        agentRepository ?? PostgresAgentRepository(database),
+                    projectService: projectService,
+                    taskService: taskService,
+                    boardService: boardService,
+                  ),
+            )
+          : null;
   late final Middleware projectAuth = authMiddleware(
     jwtSecret: jwtSecret ?? resolvedConfig.jwtSecret,
     repository: repository,
@@ -173,6 +194,19 @@ Handler buildHandler({
           '/api/v1/projects/<id>/board',
           (Request request) => projectAuth(boardRoutes.getBoard)(request),
         );
+
+  final agent = agentRoutes;
+  if (agent != null) {
+    router
+      ..post(
+        '/api/v1/agent/plans',
+        (Request request) => projectAuth(agent.createPlan)(request),
+      )
+      ..post(
+        '/api/v1/agent/plans/<id>/apply',
+        (Request request) => projectAuth(agent.applyPlan)(request),
+      );
+  }
 
   return const Pipeline()
       .addMiddleware(requestId())

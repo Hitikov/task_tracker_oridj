@@ -25,15 +25,15 @@ flowchart LR
     end
 
     subgraph Docker["Docker Compose"]
-        Nginx["Nginx<br/>(позже)<br/>Flutter Web + reverse proxy"]
+        Caddy["Caddy<br/>Flutter Web + reverse proxy<br/>только прод (deploy/)"]
         Server["Arij Server<br/>Dart + shelf"]
         DB[("PostgreSQL 16")]
-        Nginx -->|"/api/v1, /health"| Server
+        Caddy -->|"/api/*, /health"| Server
         Server -->|"SQL через пакет postgres<br/>пул соединений"| DB
         Server -.->|"healthcheck"| DB
     end
 
-    ApiClient -->|"REST /api/v1<br/>Authorization: Bearer JWT"| Nginx
+    ApiClient -->|"REST /api/v1<br/>Authorization: Bearer JWT"| Caddy
     ApiClient -.->|"локальная разработка<br/>http://localhost:8080"| Server
 ```
 
@@ -45,7 +45,7 @@ flowchart LR
 | Arij Server (`shelf`) | HTTP API, валидация, бизнес-логика, JWT, доступ к PostgreSQL | 0–1 |
 | PostgreSQL | Единственный источник истины для пользователей, проектов, задач | 1 |
 | Docker Compose | Локальный запуск сервера и БД одной командой | 0 |
-| Nginx | Раздача Flutter Web и reverse proxy на сервер | 5 (позже) |
+| Caddy | Раздача Flutter Web и reverse proxy `/api/*`, `/health` в проде (`deploy/`) | 5–6 |
 
 Drift на клиенте — **только локальный кэш**. Он не определяет серверную схему и не
 синхронизируется с PostgreSQL напрямую: все изменения проходят через REST API.
@@ -55,14 +55,14 @@ Drift на клиенте — **только локальный кэш**. Он �
 | Сервис | Сборка/образ | Порты | Назначение |
 |---|---|---|---|
 | `postgres` | `postgres:16` | `5432` (только dev) | PostgreSQL, именованный volume `arij_pgdata` |
-| `server` | `./server` (Dockerfile) | `8080` | Dart-сервер `arij_server`; миграции — с этапа 1 |
-| `nginx` | `nginx:alpine` | `80`/`443` | Flutter Web и reverse proxy, **этап 5** |
+| `server` | `./server` (Dockerfile) | `8080` | Dart-сервер `arij_server`; применяет миграции при старте |
+| `caddy` (только `deploy/docker-compose.prod.yml`) | `caddy:alpine` + `deploy/Caddyfile` | `80`/`443` | Flutter Web и reverse proxy `/api/*`, `/health` в проде |
 
-`docker compose up` поднимает `postgres` и `server`. Сервер ждёт готовности PostgreSQL
-(healthcheck) и применяет миграции; в dev клиент ходит напрямую на
-`http://localhost:8080`. Nginx добавляется на этапе 5, когда появляется Web-сборка:
-он раздаёт статику и проксирует `/api/v1` и `/health` на сервер. Наружу публикуется
-только Nginx; порт PostgreSQL в production не открывается.
+`docker compose up` (корневой файл) поднимает `postgres` и `server`. Сервер ждёт
+готовности PostgreSQL (healthcheck) и применяет миграции; в dev клиент ходит напрямую
+на `http://localhost:8080`. Продовой контур описан в `deploy/`: Caddy раздаёт статику
+Flutter Web и проксирует `/api/*` и `/health` на сервер. Наружу публикуется только
+Caddy; порт PostgreSQL в production не открывается. Nginx в контур не входит.
 
 ## 3. Слои сервера
 
@@ -301,36 +301,39 @@ server/
 
 - Секреты (`DB_PASSWORD`, `JWT_SECRET`) — только в env; `.env` не коммитится.
 - CORS настраивается явно; в dev допустим localhost-источник Flutter Web.
-- В production трафик идёт через Nginx с HTTPS; сервер не публикует порт БД наружу.
+- В production трафик идёт через Caddy (`deploy/`) с HTTPS; сервер не публикует порт БД наружу.
 - Health-check не требует аутентификации и не раскрывает версию PostgreSQL.
 
 ### Локальная разработка
 
 `docker compose up` поднимает PostgreSQL и сервер; переменные окружения берутся из
 `.env` (шаблон — `.env.example`). Клиент ходит на `http://localhost:8080`, базовый URL
-задаётся через `--dart-define=API_BASE_URL`. Nginx добавляется на этапе релиза, когда
-появляется Flutter Web.
+задаётся через `--dart-define=API_BASE_URL`. Продовой reverse proxy — Caddy в `deploy/`.
 
 ## 9. Текущая кодовая база (`main`)
 
-Состояние на 21.11.2026 по дереву GitHub: UI-оболочка с демо-входом и локальным CRUD,
-реального API и серверной авторизации пока нет.
+Состояние на 26.11.2026: `main` = `2e00a3a`, этапы 0–7 завершены, релиз `v2.1.0`
+опубликован. Целевая схема разделов 3 и 10 реализована; серверное API, JWT-авторизация
+и клиентский слой работают, а не запланированы.
 
-| Путь | Назначение | Судьба |
-|---|---|---|
-| `lib/main.dart` | точка входа `runApp` | сохраняется |
-| `lib/app/arij_app.dart`, `lib/app/theme.dart` | `MaterialApp`, тема | сохраняется |
-| `lib/auth/demo_auth.dart` | демо-вход `12345/12345` | заменяется реальным auth (этап 1), демо — за флагом |
-| `lib/database/app_database.dart` (+ `.g.dart`) | Drift/SQLite, таблица `Person` | остаётся локальным кэшем, сущности заменяются на API-модели |
-| `lib/models/person.dart` | локальная модель `Person` | заменяется моделями API |
-| `lib/repositories/person_repository.dart` | локальный CRUD | заменяется репозиториями домена |
-| `lib/api/person_controller.dart` | контроллер поверх репозитория | переоформляется под API |
-| `lib/pages/login_page.dart`, `register_page.dart`, `home_page.dart`, `db_demo_page.dart` | экраны | переписываются под реальный API |
-| `lib/widgets/app_sidebar.dart`, `roadmap_view.dart`, `section_placeholder.dart` | навигация и заглушки разделов | сохраняются, наполняются на этапах 1–4 |
-| `test/` | `demo_auth_test`, `person_controller_test`, `widget_test` — 26 тестов | тесты обновляются вместе с кодом |
+| Путь | Назначение |
+|---|---|
+| `lib/main.dart`, `lib/app/` | точка входа, `MaterialApp`, тема |
+| `lib/api/api_client.dart`, `api_error.dart` | Dio-клиент `/api/v1`, Bearer-перехватчик, разбор ошибок, сброс сессии при 401 |
+| `lib/auth/` | `auth_repository.dart`, `token_store.dart` (`flutter_secure_storage`); `demo_auth.dart` — только под флагом `DEMO_MODE` |
+| `lib/state/` | провайдеры Riverpod: auth, projects, tasks, members, task history |
+| `lib/repositories/`, `lib/models/` | доменные репозитории и DTO проектов, задач, статусов, участников |
+| `lib/pages/`, `lib/widgets/` | экраны входа, проектов, Backlog, Kanban, истории статусов, участников; навигация |
+| `lib/updates/` | проверка и установка обновлений из GitHub Releases |
+| `lib/database/`, `lib/models/person.dart`, `lib/repositories/person_repository.dart`, `lib/api/person_controller.dart` | legacy-слой Drift/SQLite: остаётся локальным кэшем/демо, основным UI не используется |
+| `server/lib/src/` | `routes/`, `services/`, `repositories/`, `db/`, `middleware/`, `http/`, `models/`, `config/` |
+| `server/migrations/` | пронумерованные SQL-миграции `0000`–`0007` (включая историю смены статусов) |
+| `test/`, `server/test/` | клиентские (119) и серверные (296) тесты, включая интеграционные с PostgreSQL |
+| `deploy/`, `.github/workflows/` | прод-контур Caddy, CI и Release |
 
-Итог: клиент сейчас однослойный (`экран → контроллер → репозиторий → Drift`). Этап 1
-добавляет API-слой, управление состоянием сессии и реальную авторизацию.
+Итог: клиент многослойный (`pages → state → repositories → ApiClient → REST`), сервер
+следует схеме `routes → services → repositories → db`. Описание состояния на этапе 0
+(демо-вход и локальный CRUD без API) сохранено в [stage-0.md](reports/stage-0.md).
 
 ## 10. Клиентская архитектура (целевая)
 
@@ -363,19 +366,27 @@ flowchart TB
 | 0 | `GET /health` |
 | 1 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`; `GET/POST /projects`; `GET/PATCH/DELETE /projects/{id}`; `GET/POST /projects/{id}/members`; `DELETE /projects/{id}/members/{userId}` |
 | 2 | `GET/POST /projects/{id}/tasks`; `GET/PATCH/DELETE /tasks/{id}`; фильтры бэклога |
-| 3 | смена статуса `PATCH /tasks/{id}/status`; данные для Kanban |
-| 5 | веб-сборка за Nginx, `/api/v1` → сервер |
+| 3 | смена статуса `PATCH /tasks/{id}/status`; данные для Kanban `GET /projects/{id}/board` |
+| 5 | Flutter Web раздаётся Caddy (`deploy/`), `/api/v1` → сервер |
+| 6 | `GET /tasks/{id}/history`; экран управления участками проекта (M-07, клиент) |
+| 8 | `POST /agent/plans`, `POST /agent/plans/{planId}/apply` (только при `AI_AGENT_ENABLED=true`) |
+
+Полный список из 15 путей зафиксирован в [OpenAPI](api/openapi.yaml) и совпадает с
+маршрутами в `server/lib/src/app.dart` (разница только в синтаксисе плейсхолдеров:
+`{id}` в OpenAPI и `<id>` в `shelf_router`).
 
 Контракт — источник истины: изменение начинается с [OpenAPI](api/openapi.yaml),
 затем реализуется на сервере и клиенте.
 
 ## 12. Развёртывание и релизы
 
-- **CI:** GitHub Actions (self-hosted runner), jobs `lint → test → build-android +
-  build-windows`, отдельный job `backend` (`dart format/analyze/test`).
-- **Release:** тег `v*` → APK + AAB + Windows zip + `SHA256SUMS.txt`.
-- **Этап 5:** Flutter Web за Nginx с HTTPS; Nginx проксирует `/api/v1` и `/health`
-  на сервер. Порт PostgreSQL наружу не публикуется.
+- **CI:** GitHub Actions на `ubuntu-latest`/`windows-latest` (self-hosted runner —
+  опция), `lint → test → build-android + build-windows + build-web`, отдельный job
+  `backend` (`dart format/analyze/test` с PostgreSQL-сервисом).
+- **Release:** тег `v*` → APK + AAB + Windows zip + установщик + Web zip +
+  `SHA256SUMS.txt`; обязательны `API_BASE_URL` и release-подпись Android.
+- **Прод:** Flutter Web за Caddy (`deploy/`) с HTTPS; Caddy проксирует `/api/v1` и
+  `/health` на сервер. Порт PostgreSQL наружу не публикуется.
 - **Конфигурация:** `.env` не коммитится, в репозитории — `.env.example`; секреты
   только в окружении или секрет-менеджере.
 
@@ -401,3 +412,30 @@ flowchart TB
 - `README.md`, [MVP](MVP.md), [USER_STORY](USER_STORY.md), [ROADMAP](ROADMAP.md).
 - Issues: #3 (эпик backend), #5–#9, #11, #13–#15.
 - [ADR-0001](adr/0001-backend-stack.md) и [OpenAPI](api/openapi.yaml).
+
+## 15. ИИ-агент (этап 8)
+
+Решение зафиксировано в [ADR-0002](adr/0002-llm-agent-integration.md).
+
+```mermaid
+flowchart TB
+    UI["Flutter: AgentPage<br/>запрос + preview + подтверждение"] -->|"POST /api/v1/agent/plans<br/>POST /plans/{id}/apply"| AR["AgentRoutes"]
+    AR --> AS["AgentService<br/>plan → confirm → execute"]
+    AS --> LLM["LlmClient<br/>GemmaLlmClient (LM Studio)"]
+    AS --> REG["ToolRegistry<br/>6 инструментов"]
+    AS --> TS["TaskService / ProjectService / BoardService"]
+    TS --> DB[("PostgreSQL")]
+```
+
+- Модель Gemma запускается на отдельном ПК в LM Studio и доступна серверу через
+  приватную сеть Tailscale (`GEMMA_BASE_URL`); сервер не хранит ключ модели,
+  а `GEMMA_API_KEY` при необходимости передаётся как Bearer.
+- Инструменты агента — адаптеры над существующими сервисами: `create_task`,
+  `update_task`, `change_task_status`, плюс три read-only инструмента.
+  Удаление задач агенту недоступно.
+- Изменения применяются только после `confirm: true`; `planId` обеспечивает
+  идемпотентность, `expires_at` ограничивает срок действия плана.
+- Миграция `0008_agent_plans.sql` добавляет `agent_plans` и `agent_operations`;
+  текст пользовательского запроса в аудит не попадает.
+- `AI_AGENT_ENABLED=false` по умолчанию: при выключенном флаге маршруты не
+  регистрируются; клиентский пункт меню управляется `AI_AGENT_UI`.

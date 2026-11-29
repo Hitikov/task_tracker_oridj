@@ -134,5 +134,30 @@ void main() {
         ),
       );
     });
+
+    test('AI agent is disabled by default and has safe defaults', () {
+      final config = AppConfig.fromEnvironment(_validEnvironment());
+
+      expect(config.aiEnabled, isFalse);
+      expect(config.gemmaBaseUrl, AppConfig.defaultGemmaBaseUrl);
+      expect(config.gemmaTimeoutMs, AppConfig.defaultGemmaTimeoutMs);
+    });
+
+    test('enabling the AI agent requires a model id', () {
+      final environment = _validEnvironment()
+        ..['AI_AGENT_ENABLED'] = 'true'
+        ..['GEMMA_MODEL'] = 'gemma-3-4b-it';
+
+      final config = AppConfig.fromEnvironment(environment);
+
+      expect(config.aiEnabled, isTrue);
+      expect(config.gemmaModel, 'gemma-3-4b-it');
+      expect(
+        () => AppConfig.fromEnvironment(
+          _validEnvironment()..['AI_AGENT_ENABLED'] = 'true',
+        ),
+        _configError('GEMMA_MODEL'),
+      );
+    });
   });
 }

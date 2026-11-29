@@ -8,10 +8,15 @@ Future<void> main() async {
 
   final demoMode =
       String.fromEnvironment('DEMO_MODE', defaultValue: '') == 'true';
+  final aiAgentEnabled =
+      String.fromEnvironment('AI_AGENT_UI', defaultValue: '') == 'true';
 
   runApp(
     ProviderScope(
-      child: ArijApp(demoMode: demoMode),
+      child: ArijApp(
+        demoMode: demoMode,
+        aiAgentEnabled: aiAgentEnabled,
+      ),
     ),
   );
 }

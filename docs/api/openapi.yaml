@@ -1207,6 +1207,100 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/agent/plans:
+    post:
+      summary: Построить план изменений задач по запросу на естественном языке
+      description: |
+        Вызывает локальную модель Gemma через OpenAI-совместимый API.
+        План только предпросматривается: ни одна задача не изменяется до
+        вызова `/api/v1/agent/plans/{planId}/apply` с `confirm: true`.
+        Маршрут регистрируется только при `AI_AGENT_ENABLED=true`.
+      operationId: createAgentPlan
+      tags: [Agent]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentPlanRequest'
+      responses:
+        '201':
+          description: План создан, ожидает подтверждения
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ProjectNotFound'
+        '503':
+          description: Локальная модель недоступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/agent/plans/{planId}/apply:
+    post:
+      summary: Применить подтверждённый план изменений
+      description: |
+        Повторно проверяет права и данные плана, выполняет действия через
+        TaskService и BoardService и записывает аудит. Повторный вызов с тем же
+        `planId` возвращает сохранённый результат без повторной записи.
+      operationId: applyAgentPlan
+      tags: [Agent]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Идентификатор плана из ответа `POST /api/v1/agent/plans`
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentPlanApply'
+      responses:
+        '200':
+          description: План применён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: План не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: План истёк или уже обработан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1363,7 +1457,9 @@ components:
             `forbidden`, `project_not_found`, `member_not_found`,
             `user_not_found`, `task_not_found`, `task_number_race`,
             `email_taken`, `project_key_taken`, `payload_too_large`,
-            `member_exists`, `owner_removal_forbidden`, `internal_error`.
+            `member_exists`, `owner_removal_forbidden`, `confirmation_required`,
+            `plan_not_found`, `plan_expired`, `plan_conflict`, `llm_unavailable`,
+            `llm_invalid_response`, `internal_error`.
           examples:
             - validation_error
         message:
@@ -1931,3 +2027,72 @@ components:
           format: date-time
           readOnly: true
           description: Время фиксации изменения
+
+    AgentPlanRequest:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Запрос пользователя на естественном языке
+        projectId:
+          type: string
+          description: ID или ключ проекта; если не задан — первый доступный проект
+
+    AgentPlanApply:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          description: Явное подтверждение применения плана
+
+    AgentOperation:
+      type: object
+      additionalProperties: false
+      required: [tool, arguments, preview]
+      properties:
+        tool:
+          type: string
+          enum: [create_task, update_task, change_task_status]
+        arguments:
+          type: object
+          additionalProperties: true
+          description: Проверенные аргументы с реальными идентификаторами проекта
+        preview:
+          type: string
+          description: Краткое описание изменения для пользователя
+
+    AgentPlan:
+      type: object
+      additionalProperties: false
+      required: [planId, message, status, operations, expiresAt]
+      properties:
+        planId:
+          type: string
+          description: Идентификатор плана для последующего apply
+        projectId:
+          type: [string, 'null']
+          format: uuid
+        message:
+          type: string
+        status:
+          type: string
+          enum: [pending, applied, cancelled, failed]
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentOperation'
+        expiresAt:
+          type: string
+          format: date-time
+        result:
+          type: [array, 'null']
+          items:
+            type: object
+            additionalProperties: true
+          description: Заполняется после применения плана
