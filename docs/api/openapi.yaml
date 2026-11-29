@@ -2041,6 +2041,27 @@ components:
         projectId:
           type: string
           description: ID или ключ проекта; если не задан — первый доступный проект
+        history:
+          type: array
+          maxItems: 20
+          description: >
+            Предыдущие реплики чата в хронологическом порядке. Текущий запрос
+            передаётся в message и в history не входит.
+          items:
+            $ref: '#/components/schemas/AgentChatMessage'
+
+    AgentChatMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
 
     AgentPlanApply:
       type: object
@@ -2082,7 +2103,7 @@ components:
           type: string
         status:
           type: string
-          enum: [pending, applied, cancelled, failed]
+          enum: [pending, applied, cancelled, failed, replied]
         operations:
           type: array
           items:
@@ -2096,3 +2117,6 @@ components:
             type: object
             additionalProperties: true
           description: Заполняется после применения плана
+        reply:
+          type: [string, 'null']
+          description: Текстовый ответ ассистента, если действие не требовалось

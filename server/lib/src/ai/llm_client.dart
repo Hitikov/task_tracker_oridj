@@ -16,11 +16,26 @@ class AgentToolCall {
   final Map<String, Object?> arguments;
 }
 
+class AgentChatMessage {
+  const AgentChatMessage({required this.role, required this.content});
+
+  final String role;
+  final String content;
+}
+
+class AgentLlmResponse {
+  const AgentLlmResponse({this.content, this.calls = const <AgentToolCall>[]});
+
+  final String? content;
+  final List<AgentToolCall> calls;
+}
+
 abstract interface class LlmClient {
-  Future<List<AgentToolCall>> plan({
+  Future<AgentLlmResponse> plan({
     required String message,
     required String context,
     required List<Map<String, Object?>> tools,
+    List<AgentChatMessage> history = const <AgentChatMessage>[],
   });
 }
 
@@ -50,10 +65,11 @@ class GemmaLlmClient implements LlmClient {
   final HttpClient _client;
 
   @override
-  Future<List<AgentToolCall>> plan({
+  Future<AgentLlmResponse> plan({
     required String message,
     required String context,
     required List<Map<String, Object?>> tools,
+    List<AgentChatMessage> history = const <AgentChatMessage>[],
   }) async {
     final uri = Uri.parse(
       '${_config.gemmaBaseUrl.replaceAll(RegExp(r'/+$'), '')}/chat/completions',
@@ -65,6 +81,8 @@ class GemmaLlmClient implements LlmClient {
           'role': 'system',
           'content': ArijPrompts.system(context),
         },
+        for (final entry in history)
+          <String, Object?>{'role': entry.role, 'content': entry.content},
         <String, Object?>{'role': 'user', 'content': message},
       ],
       'tools': tools,
@@ -148,11 +166,14 @@ class GemmaLlmClient implements LlmClient {
       'LLM ответ: finish=${(choices.first as Map)['finish_reason']}, '
       'tool_calls=$names, contentLen=${(messagePart['content'] as String?)?.length ?? 0}',
     );
-    final calls = rawCalls;
-    if (calls is! List || calls.isEmpty) {
+    final calls = rawCalls is List ? rawCalls : const <Object>[];
+    final rawContent = messagePart['content'];
+    final content = rawContent is String && rawContent.trim().isNotEmpty
+        ? rawContent.trim()
+        : null;
+    if (calls.isEmpty && content == null) {
       throw const LlmInvalidResponseException(
-        'Не удалось понять запрос. Уточните, какую задачу нужно создать или '
-        'изменить, и укажите проект.',
+        'Модель вернула пустой ответ. Попробуйте переформулировать запрос.',
       );
     }
 
@@ -185,11 +206,6 @@ class GemmaLlmClient implements LlmClient {
       }
       result.add(AgentToolCall(name: name, arguments: parsed));
     }
-    if (result.isEmpty) {
-      throw const LlmInvalidResponseException(
-        'Модель не предложила ни одного допустимого действия.',
-      );
-    }
-    return result;
+    return AgentLlmResponse(content: content, calls: result);
   }
 }

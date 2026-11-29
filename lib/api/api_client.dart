@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/agent_plan.dart';
 import 'api_error.dart';
 
 /// Единая точка выхода в REST API.
@@ -23,7 +24,7 @@ class ApiClient {
                         defaultValue: 'http://localhost:8080'),
                 connectTimeout: const Duration(seconds: 10),
                 sendTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 10),
+                receiveTimeout: const Duration(seconds: 120),
                 receiveDataWhenStatusError: true,
               ),
             ) {
@@ -196,12 +197,15 @@ class ApiClient {
   Future<Map<String, dynamic>> createAgentPlan(
     String message, {
     String? projectId,
+    List<AgentChatMessage> history = const <AgentChatMessage>[],
   }) {
     return post(
       '/api/v1/agent/plans',
       body: <String, dynamic>{
         'message': message,
         if (projectId != null && projectId.isNotEmpty) 'projectId': projectId,
+        if (history.isNotEmpty)
+          'history': history.map((item) => item.toJson()).toList(),
       },
     );
   }
