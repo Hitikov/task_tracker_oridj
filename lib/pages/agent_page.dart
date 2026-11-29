@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/agent_plan.dart';
 import '../models/project.dart';
 import '../state/agent_providers.dart';
 import '../state/members_providers.dart';
