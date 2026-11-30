@@ -155,7 +155,7 @@ class _AgentPageState extends ConsumerState<AgentPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'ИИ-агент · ${project.key}',
+                      'ИИ-агент · ${project.name}',
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
@@ -212,7 +212,12 @@ class _AgentPageState extends ConsumerState<AgentPage> {
                 ),
         ),
         Container(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            12,
+            24,
+            20 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerLow,
             border: Border(

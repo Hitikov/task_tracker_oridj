@@ -4,6 +4,8 @@ import '../ai/llm_client.dart';
 import '../ai/tool_registry.dart';
 import '../http/api_exception.dart';
 import '../models/agent_plan.dart';
+import '../models/status.dart';
+import '../models/task.dart';
 import '../repositories/agent_repository.dart';
 import '../services/board_service.dart';
 import '../services/project_service.dart';
@@ -132,7 +134,7 @@ class AgentService {
     final response = await llmClient.plan(
       message: message,
       context: context.toString(),
-      tools: AgentTools.writableDefinitions(),
+      tools: AgentTools.chatDefinitions(),
       history: safeHistory,
     );
 
@@ -156,8 +158,13 @@ class AgentService {
     }
 
     final operations = <AgentOperation>[];
+    final replies = <String>[];
     for (final call in response.calls) {
       AgentTools.validate(call);
+      if (call.name == AgentTools.listTasks) {
+        replies.add(_tasksReply(call, tasks, statuses));
+        continue;
+      }
       if (!AgentTools.writable.contains(call.name)) {
         continue;
       }
@@ -175,8 +182,21 @@ class AgentService {
       );
     }
     if (operations.isEmpty) {
-      throw const LlmInvalidResponseException(
-        'Не удалось понять запрос. Уточните, какую задачу создать или изменить.',
+      final reply = replies.join('\n\n');
+      if (reply.trim().isEmpty) {
+        throw const LlmInvalidResponseException(
+          'Не удалось понять запрос. Уточните, какую задачу создать или изменить.',
+        );
+      }
+      return AgentPlan(
+        id: _newId(),
+        userId: userId,
+        projectId: project.id,
+        message: message.trim(),
+        operations: const <AgentOperation>[],
+        status: 'replied',
+        expiresAt: DateTime.now().toUtc().add(planTtl),
+        reply: reply,
       );
     }
 
@@ -323,6 +343,38 @@ class AgentService {
     }
   }
 
+  String _tasksReply(
+    AgentToolCall call,
+    List<Task> tasks,
+    List<Status> statuses,
+  ) {
+    final filter = call.arguments['title'];
+    final statusNames = <String, String>{
+      for (final status in statuses) status.id: status.name,
+    };
+    var rows = tasks;
+    if (filter is String && filter.trim().isNotEmpty) {
+      final needle = filter.trim().toLowerCase();
+      rows = rows
+          .where((task) => task.title.toLowerCase().contains(needle))
+          .toList();
+    }
+    if (rows.isEmpty) {
+      return 'В проекте нет задач, подходящих под запрос.';
+    }
+    final buffer = StringBuffer('Задачи проекта (${rows.length}):');
+    for (final task in rows.take(30)) {
+      buffer.writeln(
+        '\n${task.key} — ${task.title}; статус: '
+        '${statusNames[task.statusId] ?? task.statusId}; приоритет: ${task.priority}',
+      );
+    }
+    if (rows.length > 30) {
+      buffer.writeln('\n… и ещё ${rows.length - 30} задач.');
+    }
+    return buffer.toString();
+  }
+
   AgentOperation _resolve(
     AgentToolCall call, {
     required String projectId,
@@ -345,7 +397,7 @@ class AgentService {
       } else {
         throw _badField('projectId');
       }
-      preview.add('проект $projectId');
+      preview.add('проект $projectName ($projectKey)');
     }
     if (args.containsKey('taskId')) {
       args['taskId'] = _resolveTask(_string(args, 'taskId'), tasks);
@@ -388,7 +440,11 @@ class AgentService {
     }
     final taskId = args['taskId'];
     if (taskId is String) {
-      preview.add('задача $taskId');
+      final taskKey = tasks
+          .where((task) => task['id'] == taskId)
+          .map((task) => task['key'])
+          .firstWhere((value) => value != null, orElse: () => taskId);
+      preview.add('задача $taskKey');
     }
     return AgentOperation(
       tool: call.name,
