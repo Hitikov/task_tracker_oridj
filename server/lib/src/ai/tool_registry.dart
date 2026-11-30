@@ -80,6 +80,11 @@ class AgentTools {
       'Изменить поля существующей задачи',
       <String, Object?>{
         'taskId': _string('Идентификатор или ключ задачи ARIJ-N'),
+        'kind': _enum('epic, task или subtask', <String>[
+          'epic',
+          'task',
+          'subtask',
+        ]),
         'title': _string('Новое название'),
         'description': _string('Новое описание'),
         'typeId': _string('Идентификатор типа из контекста'),
@@ -106,6 +111,16 @@ class AgentTools {
       const <String>['taskId', 'statusId'],
     ),
   ];
+
+  static List<Map<String, Object?>> chatDefinitions() {
+    return definitions()
+        .where(
+          (tool) =>
+              writable.contains((tool['function'] as Map)['name'] as String) ||
+              (tool['function'] as Map)['name'] == listTasks,
+        )
+        .toList();
+  }
 
   static List<Map<String, Object?>> writableDefinitions() {
     return definitions()
