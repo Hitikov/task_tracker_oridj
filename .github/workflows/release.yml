@@ -341,26 +341,9 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - name: Provide unzip for Flutter setup
-        shell: bash
-        run: |
-          mkdir -p "$HOME/bin"
-          cat > "$HOME/bin/unzip" <<'EOF'
-          #!/usr/bin/env bash
-          set -eu
-          archive=""
-          dest=""
-          while [ "$#" -gt 0 ]; do
-            case "$1" in
-              -q|-o|-n|-qq) shift ;;
-              -d) dest="$2"; shift 2 ;;
-              *) archive="$1"; shift ;;
-            esac
-          done
-          /c/Windows/System32/tar.exe -xf "$archive" -C "$dest"
-          EOF
-          chmod +x "$HOME/bin/unzip"
-          cygpath -w "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Install unzip for Flutter setup
+        shell: pwsh
+        run: choco install unzip -y --no-progress
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
