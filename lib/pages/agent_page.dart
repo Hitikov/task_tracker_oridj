@@ -380,12 +380,7 @@ class _AgentPageState extends ConsumerState<AgentPage> {
                     if (isTyping)
                       _TypingIndicator(color: foreground)
                     else
-                      SelectableText(
-                        message.text,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: foreground,
-                        ),
-                      ),
+                      _messageText(context, message.text, foreground),
                     if (message.plan != null) ...[
                       const SizedBox(height: 12),
                       _PlanCard(
@@ -657,6 +652,52 @@ class _TypingIndicatorState extends State<_TypingIndicator>
 
 class _SendIntent extends Intent {
   const _SendIntent();
+}
+
+Widget _messageText(BuildContext context, String text, Color foreground) {
+  final baseStyle =
+      (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
+        color: foreground,
+      );
+  final boldStyle = baseStyle.copyWith(fontWeight: FontWeight.w700);
+  final spans = <TextSpan>[];
+  final lines = text.split('\n');
+  for (var i = 0; i < lines.length; i++) {
+    if (i > 0) {
+      spans.add(const TextSpan(text: '\n'));
+    }
+    final trimmed = lines[i].trimLeft();
+    final isBullet = trimmed.startsWith('* ') || trimmed.startsWith('- ');
+    final content = isBullet ? trimmed.substring(2) : lines[i];
+    if (isBullet) {
+      spans.add(const TextSpan(text: '• '));
+    }
+    spans.addAll(_inlineSpans(content, baseStyle, boldStyle));
+  }
+  return SelectableText.rich(
+    TextSpan(children: spans, style: baseStyle),
+  );
+}
+
+List<TextSpan> _inlineSpans(String text, TextStyle normal, TextStyle bold) {
+  final result = <TextSpan>[];
+  final regex = RegExp(r'\*\*(.+?)\*\*|__(.+?)__');
+  var start = 0;
+  for (final match in regex.allMatches(text)) {
+    if (match.start > start) {
+      result.add(
+        TextSpan(text: text.substring(start, match.start), style: normal),
+      );
+    }
+    result.add(
+      TextSpan(text: match.group(1) ?? match.group(2) ?? '', style: bold),
+    );
+    start = match.end;
+  }
+  if (start < text.length) {
+    result.add(TextSpan(text: text.substring(start), style: normal));
+  }
+  return result;
 }
 
 IconData _toolIcon(String tool) => switch (tool) {
