@@ -657,8 +657,8 @@ class _SendIntent extends Intent {
 Widget _messageText(BuildContext context, String text, Color foreground) {
   final baseStyle =
       (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
-        color: foreground,
-      );
+    color: foreground,
+  );
   final boldStyle = baseStyle.copyWith(fontWeight: FontWeight.w700);
   final spans = <TextSpan>[];
   final lines = text.split('\n');
