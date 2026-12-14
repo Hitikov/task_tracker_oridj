@@ -6,9 +6,9 @@ import 'app/arij_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final demoMode =
+  const demoMode =
       String.fromEnvironment('DEMO_MODE', defaultValue: '') == 'true';
-  final aiAgentEnabled =
+  const aiAgentEnabled =
       String.fromEnvironment('AI_AGENT_UI', defaultValue: '') == 'true';
 
   runApp(
