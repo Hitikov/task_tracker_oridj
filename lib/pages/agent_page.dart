@@ -6,6 +6,7 @@ import '../models/agent_plan.dart';
 import '../models/project.dart';
 import '../state/agent_providers.dart';
 import '../state/members_providers.dart';
+import '../state/projects_providers.dart';
 import '../widgets/section_placeholder.dart';
 
 const _suggestions = <String>[
@@ -118,6 +119,7 @@ class _AgentPageState extends ConsumerState<AgentPage> {
     final messages = ref.watch(agentChatProvider(project.id)).value ??
         const <AgentMessage>[];
     final notifier = ref.read(agentChatProvider(project.id).notifier);
+    final projects = ref.watch(projectsProvider).value ?? const <Project>[];
 
     ref.listen<AsyncValue<List<AgentMessage>>>(
       agentChatProvider(project.id),
@@ -164,6 +166,30 @@ class _AgentPageState extends ConsumerState<AgentPage> {
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ),
+                    if (projects.length > 1)
+                      DropdownButton<String>(
+                        value: projects.any((item) => item.id == project.id)
+                            ? project.id
+                            : null,
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        items: <DropdownMenuItem<String>>[
+                          for (final item in projects)
+                            DropdownMenuItem<String>(
+                              value: item.id,
+                              child: Text(
+                                '${item.name} (${item.key})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            ref.read(selectedProjectIdProvider.notifier).state =
+                                value;
+                          }
+                        },
+                      ),
                   ],
                 ),
               ),
