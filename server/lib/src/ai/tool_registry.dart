@@ -117,7 +117,8 @@ class AgentTools {
         .where(
           (tool) =>
               writable.contains((tool['function'] as Map)['name'] as String) ||
-              (tool['function'] as Map)['name'] == listTasks,
+              (tool['function'] as Map)['name'] == listTasks ||
+              (tool['function'] as Map)['name'] == listProjects,
         )
         .toList();
   }

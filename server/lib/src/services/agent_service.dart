@@ -4,6 +4,7 @@ import '../ai/llm_client.dart';
 import '../ai/tool_registry.dart';
 import '../http/api_exception.dart';
 import '../models/agent_plan.dart';
+import '../models/project.dart';
 import '../models/status.dart';
 import '../models/task.dart';
 import '../repositories/agent_repository.dart';
@@ -108,25 +109,23 @@ class AgentService {
       projectId: project.id,
     );
 
+    final statusNames = <String, String>{
+      for (final status in statuses) status.id: status.name,
+    };
     final context = StringBuffer()
+      ..writeln('Проект: ${project.name} (ключ ${project.key})')
+      ..writeln('Участники: ${members.map((member) => member.name).join('; ')}')
       ..writeln(
-        'Проект: ${project.name} (ключ ${project.key}, id ${project.id})',
+        'Статусы: ${statuses.map((status) => '${status.name}${status.isDefault ? ' [основной]' : ''}').join('; ')}',
       )
-      ..writeln(
-        'Участники: ${members.map((member) => '${member.name} — ${member.userId}').join('; ')}',
-      )
-      ..writeln(
-        'Статусы: ${statuses.map((status) => '${status.name} — ${status.id}${status.isDefault ? ' [основной]' : ''}').join('; ')}',
-      )
-      ..writeln(
-        'Типы задач: ${types.map((type) => '${type.name} — ${type.id}').join('; ')}',
-      );
+      ..writeln('Типы задач: ${types.map((type) => type.name).join('; ')}');
     if (tasks.isEmpty) {
       context.writeln('Задач в проекте пока нет.');
     } else {
       for (final task in tasks.take(50)) {
         context.writeln(
-          'Задача ${task.key}: ${task.title} (id ${task.id}, статус ${task.statusId})',
+          'Задача ${task.key}: ${task.title} '
+          '(статус: ${statusNames[task.statusId] ?? 'неизвестен'}, приоритет: ${task.priority})',
         );
       }
     }
@@ -139,8 +138,8 @@ class AgentService {
     );
 
     if (response.calls.isEmpty) {
-      final reply = response.content?.trim();
-      if (reply == null || reply.isEmpty) {
+      final reply = _sanitizeReply(response.content ?? '');
+      if (reply.isEmpty) {
         throw const LlmInvalidResponseException(
           'Не удалось понять запрос. Попробуйте переформулировать.',
         );
@@ -165,6 +164,10 @@ class AgentService {
         replies.add(_tasksReply(call, tasks, statuses));
         continue;
       }
+      if (call.name == AgentTools.listProjects) {
+        replies.add(_projectsReply(projects));
+        continue;
+      }
       if (!AgentTools.writable.contains(call.name)) {
         continue;
       }
@@ -182,7 +185,7 @@ class AgentService {
       );
     }
     if (operations.isEmpty) {
-      final reply = replies.join('\n\n');
+      final reply = _sanitizeReply(replies.join('\n\n'));
       if (reply.trim().isEmpty) {
         throw const LlmInvalidResponseException(
           'Не удалось понять запрос. Уточните, какую задачу создать или изменить.',
@@ -341,6 +344,24 @@ class AgentService {
           'Неизвестное действие',
         );
     }
+  }
+
+  String _sanitizeReply(String text) {
+    const uuid =
+        r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+    return text.replaceAll(RegExp(uuid), '').trim();
+  }
+
+  String _projectsReply(List<Project> projects) {
+    final buffer = StringBuffer('Доступные проекты (${projects.length}):');
+    for (final project in projects) {
+      buffer.writeln('\n${project.name} (ключ ${project.key})');
+    }
+    buffer.writeln(
+      '\nЧтобы сменить проект, выберите его в списке в чате '
+      'или назовите его по имени.',
+    );
+    return buffer.toString();
   }
 
   String _tasksReply(
