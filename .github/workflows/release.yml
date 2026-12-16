@@ -645,3 +645,57 @@ jobs:
             dist/*.exe
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
+
+  deploy-web:
+    name: Deploy Web to VPS
+    needs:
+      - deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Download Web artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: web-release
+          path: dist
+
+      - name: Install SSH key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VPS_HOST"
+          test -n "$VPS_USER"
+          test -n "$VPS_SSH_KEY"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/arij_deploy
+          chmod 600 ~/.ssh/arij_deploy
+          ssh-keyscan -p "${VPS_PORT:-22}" "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Upload and unpack Web
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VERSION: ${{ needs.lint.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="dist/task_tracker_oridj-${VERSION}-web.zip"
+          test -s "$ZIP"
+          scp -i ~/.ssh/arij_deploy -P "${VPS_PORT:-22}" -o StrictHostKeyChecking=yes "$ZIP" "$VPS_USER@$VPS_HOST:/tmp/arij-web-deploy.zip"
+          ssh -i ~/.ssh/arij_deploy -p "${VPS_PORT:-22}" -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" "set -e; D=/root/task_tracker_oridj/deploy/www; test -d \"\$D\"; find \"\$D\" -mindepth 1 -delete; unzip -q -o /tmp/arij-web-deploy.zip -d \"\$D\"; rm -f /tmp/arij-web-deploy.zip"
+
+      - name: Verify Web on VPS
+        env:
+          VPS_SITE_URL: ${{ secrets.VPS_SITE_URL || 'http://153.52.156.101' }}
+        run: |
+          set -euo pipefail
+          curl -fsS "$VPS_SITE_URL/version.json"
+          echo
+          curl -fsS -o /dev/null -w 'HTTP %{http_code}\n' "$VPS_SITE_URL/"

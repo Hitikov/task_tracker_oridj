@@ -260,6 +260,28 @@ flutter build web --release --dart-define=API_BASE_URL=http://localhost:8080
   `http://localhost:8080`), в Release обязательна и проверяется форматом.
 - `.env` с параметрами PostgreSQL в релизный архив не попадает.
 
+## Авто-деплой Web на VPS
+
+Job `deploy-web` в Release workflow (нужен `deploy`) после публикации релиза
+скачивает Web-артефакт, передает его на VPS по SSH и заменяет содержимое
+каталога `/root/task_tracker_oridj/deploy/www` (структура zip сохраняется).
+Важно: директория цели сохраняется (`find "$D" -mindepth 1 -delete`), иначе
+bind mount Caddy перестанет видеть `/srv`.
+
+Для работы job требуются секреты:
+
+| Секрет | Что содержит |
+|---|---|
+| `VPS_HOST` | IP или домен VPS |
+| `VPS_USER` | пользователь SSH (root) |
+| `VPS_PORT` | порт SSH (22) |
+| `VPS_SSH_KEY` | приватный ключ деплоя (ed25519) |
+| `VPS_SITE_URL` | URL сайта для проверки (опционально, по умолчанию `http://153.52.156.101`) |
+
+Приватный ключ нужно установить в `~/.ssh/authorized_keys` пользователя
+на VPS (создан отдельный deploy-ключ), а в самом репозитории — как секрет
+`VPS_SSH_KEY`.
+
 ## Self-hosted runner
 
 По умолчанию используются GitHub-hosted runners (`ubuntu-latest` и
