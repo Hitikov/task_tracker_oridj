@@ -2,9 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:task_tracker_oridj/api/api_error.dart';
 import 'package:task_tracker_oridj/auth/auth_repository.dart';
+import 'package:task_tracker_oridj/auth/token_store.dart';
 import 'package:task_tracker_oridj/models/project_create.dart';
 
 import 'fakes.dart';
+
+class _FailingTokenStore implements TokenStore {
+  @override
+  Future<String?> read() => throw StateError('storage unavailable');
+
+  @override
+  Future<void> write(String token) => throw StateError('storage unavailable');
+
+  @override
+  Future<void> delete() => throw StateError('storage unavailable');
+}
 
 void main() {
   late FakeTokenStore tokens;
@@ -130,6 +142,61 @@ void main() {
         'name': 'Arij MVP',
         'description': 'Описание',
       });
+    });
+
+    test('login сохраняет токен в резерв, если безопасное хранилище падает',
+        () async {
+      final fallback = FakeTokenStore();
+      final store = FallbackTokenStore(
+        primary: _FailingTokenStore(),
+        fallback: fallback,
+      );
+      final repositoryWithFallback = AuthRepository(api: api, tokens: store);
+
+      final response = await repositoryWithFallback.login(
+        email: 'ada@example.com',
+        password: 'secret123',
+      );
+
+      expect(response.user.email, 'ada@example.com');
+      expect(await store.read(), 'token-ada@example.com');
+      expect(fallback.storedToken, 'token-ada@example.com');
+    });
+
+    test('register сохраняет токен в резерв, если безопасное хранилище падает',
+        () async {
+      final fallback = FakeTokenStore();
+      final store = FallbackTokenStore(
+        primary: _FailingTokenStore(),
+        fallback: fallback,
+      );
+      final repositoryWithFallback = AuthRepository(api: api, tokens: store);
+
+      final response = await repositoryWithFallback.register(
+        email: 'ada@example.com',
+        password: 'secret123',
+        name: 'Ада',
+      );
+
+      expect(response.user.name, 'Ада');
+      expect(await store.read(), 'token-ada@example.com');
+      expect(fallback.storedToken, 'token-ada@example.com');
+    });
+
+    test('login пробрасывает ошибку, если оба хранилища недоступны', () async {
+      final store = FallbackTokenStore(
+        primary: _FailingTokenStore(),
+        fallback: _FailingTokenStore(),
+      );
+      final repositoryWithFallback = AuthRepository(api: api, tokens: store);
+
+      await expectLater(
+        repositoryWithFallback.login(
+          email: 'ada@example.com',
+          password: 'secret123',
+        ),
+        throwsA(isA<StateError>()),
+      );
     });
   });
 }
