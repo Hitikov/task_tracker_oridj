@@ -38,6 +38,43 @@ class FakeAgentRepository implements AgentRepository {
   }
 
   @override
+  Future<bool> claimPlan(String planId, String userId) async {
+    final plan = plans[planId];
+    if (plan == null || plan.userId != userId || plan.status != 'pending') {
+      return false;
+    }
+    plans[planId] = AgentPlan(
+      id: plan.id,
+      userId: plan.userId,
+      projectId: plan.projectId,
+      message: plan.message,
+      operations: plan.operations,
+      status: 'applied',
+      expiresAt: plan.expiresAt,
+      result: plan.result,
+    );
+    return true;
+  }
+
+  @override
+  Future<void> saveResult(String planId, Object? result) async {
+    final plan = plans[planId];
+    if (plan == null) {
+      return;
+    }
+    plans[planId] = AgentPlan(
+      id: plan.id,
+      userId: plan.userId,
+      projectId: plan.projectId,
+      message: plan.message,
+      operations: plan.operations,
+      status: plan.status,
+      expiresAt: plan.expiresAt,
+      result: result,
+    );
+  }
+
+  @override
   Future<void> recordOperation({
     required String planId,
     required String userId,

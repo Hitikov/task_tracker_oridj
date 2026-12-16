@@ -1,3 +1,19 @@
+final _internalIdPattern = RegExp(
+  r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+);
+
+String _cleanText(String value) {
+  if (!_internalIdPattern.hasMatch(value)) {
+    return value;
+  }
+  return value
+      .replaceAll(_internalIdPattern, '')
+      .replaceAll(RegExp(r'\(\s*(?:id\s*)?\)', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
+      .replaceAll(RegExp(r'\s+([,.;:!?])'), r'$1')
+      .trim();
+}
+
 class AgentOperation {
   const AgentOperation({
     required this.tool,
@@ -7,14 +23,20 @@ class AgentOperation {
 
   factory AgentOperation.fromJson(Map<String, dynamic> json) {
     final raw = json['arguments'];
+    final tool = json['tool'] as String? ?? '';
+    var preview = json['preview'] as String? ?? '';
+    final prefix = tool.isEmpty ? '' : '$tool: ';
+    if (prefix.isNotEmpty && preview.startsWith(prefix)) {
+      preview = preview.substring(prefix.length);
+    }
     return AgentOperation(
-      tool: json['tool'] as String? ?? '',
+      tool: tool,
       arguments: raw is Map<String, dynamic>
           ? raw
           : raw is Map
               ? Map<String, dynamic>.from(raw)
               : <String, dynamic>{},
-      preview: json['preview'] as String? ?? '',
+      preview: _cleanText(preview),
     );
   }
 
@@ -56,6 +78,7 @@ class AgentPlan {
 
   factory AgentPlan.fromJson(Map<String, dynamic> json) {
     final rawOperations = json['operations'];
+    final rawReply = json['reply'] as String?;
     return AgentPlan(
       planId: json['planId'] as String? ?? '',
       projectId: json['projectId'] as String?,
@@ -64,14 +87,14 @@ class AgentPlan {
       operations: rawOperations is List
           ? <AgentOperation>[
               for (final entry in rawOperations)
-                if (entry is Map<String, dynamic>)
-                  AgentOperation.fromJson(entry),
+                if (entry is Map)
+                  AgentOperation.fromJson(Map<String, dynamic>.from(entry)),
             ]
           : const <AgentOperation>[],
       expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       result: json['result'],
-      reply: json['reply'] as String?,
+      reply: rawReply == null ? null : _cleanText(rawReply),
     );
   }
 

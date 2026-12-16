@@ -12,6 +12,16 @@ abstract interface class AgentRepository {
 
   Future<void> markPlan(String planId, String status, Object? result);
 
+  /// Atomically claims a pending plan for [userId] by moving it to `applied`.
+  ///
+  /// Returns `false` when the plan does not exist, belongs to another user or
+  /// is no longer `pending` (compare-and-swap), so concurrent confirmations
+  /// cannot execute the same plan twice.
+  Future<bool> claimPlan(String planId, String userId);
+
+  /// Stores the final [result] of a plan that was already claimed.
+  Future<void> saveResult(String planId, Object? result);
+
   Future<void> recordOperation({
     required String planId,
     required String userId,
@@ -86,6 +96,29 @@ class PostgresAgentRepository implements AgentRepository {
       parameters: <String, Object?>{
         'id': planId,
         'status': status,
+        'result': result == null ? null : jsonEncode(result),
+      },
+    );
+  }
+
+  @override
+  Future<bool> claimPlan(String planId, String userId) async {
+    final result = await _database.query(
+      Sql.named(
+        "UPDATE agent_plans SET status = 'applied' "
+        'WHERE id = @id AND user_id = @userId AND status = \'pending\'',
+      ),
+      parameters: <String, Object?>{'id': planId, 'userId': userId},
+    );
+    return result.affectedRows > 0;
+  }
+
+  @override
+  Future<void> saveResult(String planId, Object? result) {
+    return _database.query(
+      Sql.named('UPDATE agent_plans SET result = @result WHERE id = @id'),
+      parameters: <String, Object?>{
+        'id': planId,
         'result': result == null ? null : jsonEncode(result),
       },
     );
