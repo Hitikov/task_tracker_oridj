@@ -81,32 +81,42 @@ class AgentChatController extends AsyncNotifier<List<AgentMessage>> {
     if (trimmed.isEmpty || isSending) {
       return;
     }
+    final messageId = _uuid.v4();
     state = AsyncValue<List<AgentMessage>>.data([
       ..._messages,
       AgentMessage(
-        id: _uuid.v4(),
+        id: messageId,
         text: trimmed,
         isUser: true,
         time: DateTime.now(),
       ),
     ]);
-    await _request(trimmed);
+    await _request(trimmed, excludedMessageId: messageId);
   }
 
   Future<void> retry(AgentMessage failed) async {
     if (isSending || failed.retryText == null) {
       return;
     }
+    final messages = _messages;
+    final failedIndex =
+        messages.indexWhere((message) => message.id == failed.id);
+    final excludedId = failedIndex > 0 && messages[failedIndex - 1].isUser
+        ? messages[failedIndex - 1].id
+        : null;
     state = AsyncValue<List<AgentMessage>>.data(
-      _messages.where((message) => message.id != failed.id).toList(),
+      messages.where((message) => message.id != failed.id).toList(),
     );
-    await _request(failed.retryText!);
+    await _request(failed.retryText!, excludedMessageId: excludedId);
   }
 
-  Future<void> _request(String text) async {
+  Future<void> _request(String text, {String? excludedMessageId}) async {
     final history = <AgentChatMessage>[
       for (final message in _messages)
-        if (!message.sending && !message.error && message.text.isNotEmpty)
+        if (message.id != excludedMessageId &&
+            !message.sending &&
+            !message.error &&
+            message.text.isNotEmpty)
           AgentChatMessage(
             role: message.isUser ? 'user' : 'assistant',
             content: message.text,
@@ -168,7 +178,7 @@ class AgentChatController extends AsyncNotifier<List<AgentMessage>> {
   }
 
   Future<void> apply(AgentPlan plan) async {
-    if (isApplying) {
+    if (isApplying || !_canChangePlan(plan)) {
       return;
     }
     state = AsyncValue<List<AgentMessage>>.data([
@@ -184,6 +194,9 @@ class AgentChatController extends AsyncNotifier<List<AgentMessage>> {
       final applied = AgentPlan.fromJson(data);
       ref.invalidate(tasksProvider(projectId));
       ref.invalidate(boardProvider(projectId));
+      if (!_hasPlan(plan)) {
+        return;
+      }
       state = AsyncValue<List<AgentMessage>>.data([
         for (final message in _messages)
           if (message.plan?.planId == plan.planId)
@@ -198,6 +211,9 @@ class AgentChatController extends AsyncNotifier<List<AgentMessage>> {
         ),
       ]);
     } catch (error) {
+      if (!_hasPlan(plan)) {
+        return;
+      }
       state = AsyncValue<List<AgentMessage>>.data([
         for (final message in _messages)
           if (message.plan?.planId == plan.planId)
@@ -216,6 +232,9 @@ class AgentChatController extends AsyncNotifier<List<AgentMessage>> {
   }
 
   void cancel(AgentPlan plan) {
+    if (!_canChangePlan(plan)) {
+      return;
+    }
     state = AsyncValue<List<AgentMessage>>.data([
       for (final message in _messages)
         if (message.plan?.planId == plan.planId)
@@ -229,6 +248,21 @@ class AgentChatController extends AsyncNotifier<List<AgentMessage>> {
         time: DateTime.now(),
       ),
     ]);
+  }
+
+  bool _hasPlan(AgentPlan plan) =>
+      _messages.any((message) => message.plan?.planId == plan.planId);
+
+  bool _canChangePlan(AgentPlan plan) {
+    if (plan.planId.isEmpty) {
+      return false;
+    }
+    final matching =
+        _messages.where((message) => message.plan?.planId == plan.planId);
+    return matching.isNotEmpty &&
+        matching.every(
+          (message) => message.planStatus == AgentPlanStatus.pending,
+        );
   }
 
   void clear() => state = const AsyncValue<List<AgentMessage>>.data([]);

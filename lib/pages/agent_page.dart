@@ -104,6 +104,12 @@ class _AgentPageState extends ConsumerState<AgentPage> {
       if (previous?.id != next?.id) {
         _controller.clear();
         _atBottom = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scroll.hasClients) {
+            return;
+          }
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        });
       }
     });
 

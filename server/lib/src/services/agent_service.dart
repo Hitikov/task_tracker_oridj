@@ -12,6 +12,26 @@ import '../services/board_service.dart';
 import '../services/project_service.dart';
 import '../services/task_service.dart';
 
+/// Maps domain exceptions that can escape agent operations to client-safe
+/// API errors, or returns `null` when [error] is not one of them.
+ApiException? mapAgentDomainError(Object error) {
+  if (error is ValidationException) {
+    return ApiException(
+      400,
+      'validation_error',
+      'Некорректные данные запроса',
+      details: <String, Object?>{'field': error.field},
+    );
+  }
+  if (error is ForbiddenException) {
+    return const ApiException(403, 'forbidden', 'Недостаточно прав');
+  }
+  if (error is NotFoundException) {
+    return ApiException(404, error.code, error.message, details: error.details);
+  }
+  return null;
+}
+
 class AgentService {
   AgentService({
     required this.llmClient,
@@ -79,12 +99,13 @@ class AgentService {
         details: <String, Object?>{'field': 'projectId'},
       );
     }
-    final project = projectId == null || projectId.trim().isEmpty
+    final requestedProjectId = projectId?.trim();
+    final project = requestedProjectId == null || requestedProjectId.isEmpty
         ? projects.first
         : projects.firstWhere(
             (item) =>
-                item.id == projectId ||
-                item.key == projectId.trim().toUpperCase(),
+                item.id == requestedProjectId ||
+                item.key == requestedProjectId.toUpperCase(),
             orElse: () => throw const ApiException(
               404,
               'project_not_found',
@@ -254,38 +275,51 @@ class AgentService {
     }
     await projectService.getProject(userId: userId, projectId: projectId);
 
-    final results = <Map<String, Object?>>[];
-    for (final operation in plan.operations) {
-      try {
-        final entity = await _execute(userId, operation);
-        results.add(<String, Object?>{
-          'tool': operation.tool,
-          'result': entity,
-        });
-        await repository.recordOperation(
-          planId: plan.id,
-          userId: userId,
-          projectId: projectId,
-          tool: operation.tool,
-          taskId: _taskIdOf(operation) ?? _createdTaskId(entity),
-          status: 'success',
-        );
-      } on Object catch (error) {
-        final mapped = _mapError(error);
-        await repository.recordOperation(
-          planId: plan.id,
-          userId: userId,
-          projectId: projectId,
-          tool: operation.tool,
-          taskId: _taskIdOf(operation),
-          status: 'failed',
-          errorCode: mapped.code,
-        );
-        throw mapped;
-      }
+    // Atomically claim the pending plan so two concurrent confirmations
+    // cannot execute the same operations twice.
+    if (!await repository.claimPlan(planId, userId)) {
+      throw const ApiException(409, 'plan_conflict', 'План уже обработан');
     }
 
-    await repository.markPlan(planId, 'applied', results);
+    final results = <Map<String, Object?>>[];
+    try {
+      for (final operation in plan.operations) {
+        try {
+          final entity = await _execute(userId, operation);
+          results.add(<String, Object?>{
+            'tool': operation.tool,
+            'result': entity,
+          });
+          await repository.recordOperation(
+            planId: plan.id,
+            userId: userId,
+            projectId: projectId,
+            tool: operation.tool,
+            taskId: _taskIdOf(operation) ?? _createdTaskId(entity),
+            status: 'success',
+          );
+        } on Object catch (error) {
+          final mapped = _mapError(error);
+          await repository.recordOperation(
+            planId: plan.id,
+            userId: userId,
+            projectId: projectId,
+            tool: operation.tool,
+            taskId: _taskIdOf(operation),
+            status: 'failed',
+            errorCode: mapped.code,
+          );
+          throw mapped;
+        }
+      }
+    } on Object {
+      // The plan was already claimed: mark it failed so a partial run is not
+      // silently retried and applied twice.
+      await repository.markPlan(planId, 'failed', null);
+      rethrow;
+    }
+
+    await repository.saveResult(planId, results);
     return AgentPlan(
       id: plan.id,
       userId: plan.userId,
@@ -410,7 +444,7 @@ class AgentService {
     final preview = <String>[];
 
     if (args.containsKey('projectId')) {
-      final value = _string(args, 'projectId');
+      final value = _string(args, 'projectId').trim();
       if (value == projectId ||
           value.toUpperCase() == projectKey.toUpperCase() ||
           value.toLowerCase() == projectName.toLowerCase()) {
@@ -527,30 +561,12 @@ class AgentService {
     if (error is ApiException) {
       return error;
     }
-    if (error is ValidationException) {
-      return ApiException(
-        400,
-        'validation_error',
-        'Некорректные данные запроса',
-        details: <String, Object?>{'field': error.field},
-      );
-    }
-    if (error is ForbiddenException) {
-      return const ApiException(403, 'forbidden', 'Недостаточно прав');
-    }
-    if (error is NotFoundException) {
-      return ApiException(
-        404,
-        error.code,
-        error.message,
-        details: error.details,
-      );
-    }
-    return const ApiException(
-      500,
-      'internal_error',
-      'Не удалось применить изменение агента',
-    );
+    return mapAgentDomainError(error) ??
+        const ApiException(
+          500,
+          'internal_error',
+          'Не удалось применить изменение агента',
+        );
   }
 
   String _string(Map<String, Object?> args, String field) {

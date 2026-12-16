@@ -1,5 +1,6 @@
 import 'package:arij_server/src/ai/llm_client.dart';
 import 'package:arij_server/src/http/api_exception.dart';
+import 'package:arij_server/src/models/agent_plan.dart';
 import 'package:arij_server/src/services/agent_service.dart';
 import 'package:arij_server/src/services/board_service.dart';
 import 'package:arij_server/src/services/project_service.dart';
@@ -193,5 +194,153 @@ void main() {
       service.createPlan(userId: userId, message: 'Ещё задача'),
       throwsA(isA<ApiException>()),
     );
+  });
+
+  test('createPlan trims projectId before resolving the project', () async {
+    llm.calls.addAll(<AgentToolCall>[
+      const AgentToolCall(
+        name: 'create_task',
+        arguments: <String, Object?>{
+          'projectId': ' ARIJ ',
+          'kind': 'task',
+          'title': 'Задача',
+        },
+      ),
+    ]);
+
+    final plan = await service.createPlan(
+      userId: userId,
+      message: 'Создай задачу',
+      projectId: ' ARIJ ',
+    );
+
+    expect(plan.projectId, projectId);
+    expect(plan.operations.single.arguments['projectId'], projectId);
+  });
+
+  test('createPlan rejects a project owned by another user', () async {
+    final other = await users.create(
+      email: 'other@example.com',
+      name: 'Other',
+      passwordHash: 'hash',
+    );
+    final projects = ProjectService(repository: projectRepository);
+    await projects.createProject(
+      userId: other.user.id,
+      key: 'OTHER',
+      name: 'Other project',
+    );
+
+    await expectLater(
+      service.createPlan(
+        userId: other.user.id,
+        message: 'Создай задачу',
+        projectId: projectId,
+      ),
+      throwsA(
+        isA<ApiException>().having((error) => error.statusCode, 'status', 404),
+      ),
+    );
+  });
+
+  test('applyPlan is not accessible to another user', () async {
+    llm.calls.addAll(<AgentToolCall>[
+      const AgentToolCall(
+        name: 'create_task',
+        arguments: <String, Object?>{
+          'projectId': 'ARIJ',
+          'kind': 'task',
+          'title': 'Задача',
+        },
+      ),
+    ]);
+    final plan = await service.createPlan(
+      userId: userId,
+      message: 'Создай задачу',
+    );
+    final other = await users.create(
+      email: 'other2@example.com',
+      name: 'Other',
+      passwordHash: 'hash',
+    );
+
+    await expectLater(
+      service.applyPlan(userId: other.user.id, planId: plan.id, confirm: true),
+      throwsA(
+        isA<ApiException>().having((error) => error.statusCode, 'status', 404),
+      ),
+    );
+    expect(await taskRepository.findTasks(projectId: projectId), isEmpty);
+  });
+
+  test('concurrent apply executes the plan exactly once', () async {
+    llm.calls.addAll(<AgentToolCall>[
+      const AgentToolCall(
+        name: 'create_task',
+        arguments: <String, Object?>{
+          'projectId': 'ARIJ',
+          'kind': 'task',
+          'title': 'Одна задача',
+        },
+      ),
+    ]);
+    final plan = await service.createPlan(
+      userId: userId,
+      message: 'Создай задачу',
+    );
+
+    final outcomes = await Future.wait(<Future<String>>[
+      for (var index = 0; index < 2; index++)
+        service
+            .applyPlan(userId: userId, planId: plan.id, confirm: true)
+            .then((_) => 'ok', onError: (Object _) => 'conflict'),
+    ]);
+
+    expect(outcomes.where((outcome) => outcome == 'ok'), hasLength(1));
+    expect(outcomes.where((outcome) => outcome == 'conflict'), hasLength(1));
+    expect(await taskRepository.findTasks(projectId: projectId), hasLength(1));
+    expect(agentRepository.operations, hasLength(1));
+  });
+
+  test('failed apply marks the plan failed and blocks retries', () async {
+    llm.calls.addAll(<AgentToolCall>[
+      const AgentToolCall(
+        name: 'create_task',
+        arguments: <String, Object?>{
+          'projectId': 'ARIJ',
+          'kind': 'task',
+          'title': 'Задача',
+        },
+      ),
+    ]);
+    final created = await service.createPlan(
+      userId: userId,
+      message: 'Создай задачу',
+    );
+    agentRepository.plans[created.id] = AgentPlan(
+      id: created.id,
+      userId: created.userId,
+      projectId: created.projectId,
+      message: created.message,
+      operations: const <AgentOperation>[
+        AgentOperation(tool: 'drop_database', arguments: {}, preview: ''),
+      ],
+      status: 'pending',
+      expiresAt: created.expiresAt,
+    );
+
+    await expectLater(
+      service.applyPlan(userId: userId, planId: created.id, confirm: true),
+      throwsA(isA<ApiException>()),
+    );
+    expect(agentRepository.plans[created.id]!.status, 'failed');
+    expect(agentRepository.operations.single['status'], 'failed');
+
+    await expectLater(
+      service.applyPlan(userId: userId, planId: created.id, confirm: true),
+      throwsA(isA<ApiException>()),
+    );
+    expect(agentRepository.operations, hasLength(1));
+    expect(await taskRepository.findTasks(projectId: projectId), isEmpty);
   });
 }

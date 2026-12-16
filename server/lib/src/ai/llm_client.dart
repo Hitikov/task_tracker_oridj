@@ -91,9 +91,15 @@ class GemmaLlmClient implements LlmClient {
       'max_tokens': 4096,
     };
 
+    final timeout = Duration(milliseconds: _config.gemmaTimeoutMs);
+
     HttpClientRequest request;
     try {
-      request = await _client.postUrl(uri);
+      request = await _client.postUrl(uri).timeout(timeout);
+    } on TimeoutException {
+      throw const LlmUnavailableException(
+        'Локальная модель не ответила вовремя. Повторите запрос.',
+      );
     } on Object catch (_) {
       throw const LlmUnavailableException(
         'Не удалось подключиться к локальной модели. Проверьте, что LM Studio '
@@ -108,9 +114,7 @@ class GemmaLlmClient implements LlmClient {
 
     HttpClientResponse response;
     try {
-      response = await request.close().timeout(
-        Duration(milliseconds: _config.gemmaTimeoutMs),
-      );
+      response = await request.close().timeout(timeout);
     } on TimeoutException {
       request.abort();
       throw const LlmUnavailableException(
@@ -122,7 +126,18 @@ class GemmaLlmClient implements LlmClient {
       );
     }
 
-    final text = await utf8.decoder.bind(response).join();
+    String text;
+    try {
+      text = await utf8.decoder.bind(response).join().timeout(timeout);
+    } on TimeoutException {
+      throw const LlmUnavailableException(
+        'Локальная модель не ответила вовремя. Повторите запрос.',
+      );
+    } on Object catch (_) {
+      throw const LlmUnavailableException(
+        'Ошибка чтения ответа локальной модели.',
+      );
+    }
     if (response.statusCode != 200) {
       throw const LlmUnavailableException(
         'Локальная модель вернула ошибку. Проверьте имя модели в GEMMA_MODEL.',
@@ -162,15 +177,15 @@ class GemmaLlmClient implements LlmClient {
         }
       }
     }
-    _log.info(
-      'LLM ответ: finish=${(choices.first as Map)['finish_reason']}, '
-      'tool_calls=$names, contentLen=${(messagePart['content'] as String?)?.length ?? 0}',
-    );
     final calls = rawCalls is List ? rawCalls : const <Object>[];
     final rawContent = messagePart['content'];
     final content = rawContent is String && rawContent.trim().isNotEmpty
         ? rawContent.trim()
         : null;
+    _log.info(
+      'LLM ответ: finish=${(choices.first as Map)['finish_reason']}, '
+      'tool_calls=$names, contentLen=${content?.length ?? 0}',
+    );
     if (calls.isEmpty && content == null) {
       throw const LlmInvalidResponseException(
         'Модель вернула пустой ответ. Попробуйте переформулировать запрос.',

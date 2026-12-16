@@ -131,6 +131,15 @@ class AgentRoutes {
     if (error is LlmInvalidResponseException) {
       return errorResponse(400, 'llm_invalid_response', error.message);
     }
+    final mapped = mapAgentDomainError(error);
+    if (mapped != null) {
+      return errorResponse(
+        mapped.statusCode,
+        mapped.code,
+        mapped.message,
+        details: mapped.details,
+      );
+    }
     throw error;
   }
 
