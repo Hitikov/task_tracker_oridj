@@ -8,7 +8,7 @@ import '../models/user.dart';
 
 /// Хранилище токена (инъекция зависимостей).
 final tokenStoreProvider = Provider<TokenStore>(
-  (_) => const FlutterSecureTokenStore(),
+  (_) => createDefaultTokenStore(),
 );
 
 /// Dio-клиент; токен читается из [tokenStoreProvider].
